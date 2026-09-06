@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+GEMINI_API_KEY="cole-aqui-a-chave"

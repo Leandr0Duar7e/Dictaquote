@@ -1,0 +1,226 @@
+/* Desenhado para um utilizador de 50+ anos, pouco à vontade com computadores:
+   letra grande, contraste alto, botões grandes, todos com uma palavra escrita. */
+
+:root {
+  --tinta: #1a1a1a;
+  --papel: #ffffff;
+  --fundo: #e8e6e1;
+  --risca: #c9c5bd;
+  --azul: #1257a8;
+  --azul-escuro: #0d3f7d;
+  --vermelho: #c0322b;
+  --cinza: #5a5750;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;              /* app de uma página: nunca faz scroll */
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: var(--fundo);
+}
+
+.app {
+  display: grid;
+  grid-template-columns: minmax(340px, 34%) 1fr;
+  height: 100%;
+}
+
+.painel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;                 /* deixa os filhos fazer scroll interno */
+  padding: 24px;
+  gap: 16px;
+}
+
+.painel-esquerdo {
+  background: #f6f5f2;
+  border-right: 2px solid var(--risca);
+  align-items: stretch;
+}
+
+.modo { display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1; }
+.modo[hidden] { display: none; }
+
+/* ---------- botões ---------- */
+
+button {
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 600;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  min-height: 64px;
+  padding: 12px 20px;
+}
+button:disabled { opacity: .45; cursor: default; }
+
+.btn-microfone {
+  background: var(--azul);
+  color: #fff;
+  font-size: 28px;
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.btn-microfone .icone { font-size: 64px; line-height: 1; }
+.btn-microfone:hover { background: var(--azul-escuro); }
+
+.btn-microfone.a-gravar { background: var(--vermelho); animation: pulsar 1.2s infinite; }
+@keyframes pulsar { 50% { opacity: .72; } }
+
+.btn-principal { background: var(--azul); color: #fff; }
+.btn-principal:hover { background: var(--azul-escuro); }
+
+.btn-secundario { background: #fff; color: var(--tinta); border-color: var(--risca); }
+.btn-secundario:hover { border-color: var(--cinza); }
+
+.btn-imprimir {
+  background: #17692f;
+  color: #fff;
+  font-size: 26px;
+  min-height: 76px;
+  flex: 2;
+}
+.btn-imprimir:hover:not(:disabled) { background: #115023; }
+
+.botoes { display: flex; gap: 12px; }
+.botoes button { flex: 1; }
+
+.barra-acoes { display: flex; gap: 12px; }
+.barra-acoes .btn-secundario { flex: 1; }
+
+/* ---------- texto do painel esquerdo ---------- */
+
+.ajuda { margin: 0; color: var(--cinza); font-size: 18px; text-align: center; }
+
+.transcricao {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: #fff;
+  border: 2px solid var(--risca);
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 18px;
+  color: var(--cinza);
+  white-space: pre-wrap;
+}
+.transcricao:empty { display: none; }
+
+#editor {
+  flex: 1;
+  min-height: 0;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.6;
+  padding: 14px;
+  border: 2px solid var(--risca);
+  border-radius: 12px;
+  resize: none;
+}
+
+.erro {
+  margin: 0;
+  padding: 14px 16px;
+  background: #fdecea;
+  border: 2px solid var(--vermelho);
+  border-radius: 12px;
+  color: #7a1c17;
+  font-weight: 600;
+}
+.erro[hidden] { display: none; }
+
+/* ---------- a folha ---------- */
+
+.painel-direito { min-width: 0; }
+
+.folha {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--papel);
+  border: 1px solid var(--risca);
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.10);
+  padding: 44px 52px;
+}
+
+.doc-cabecalho { border-bottom: 3px solid var(--tinta); padding-bottom: 12px; margin-bottom: 18px; }
+.doc-cabecalho h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: .3px; }
+.doc-cabecalho p { margin: 0; color: var(--cinza); }
+
+.doc-data { margin: 0 0 22px; color: var(--cinza); }
+
+.vazio { color: var(--cinza); font-style: italic; }
+
+.doc-cliente { margin-bottom: 22px; }
+.doc-cliente p { margin: 0 0 4px; font-size: 20px; }
+.doc-cliente span, .doc-total span, .doc-linha span { font-weight: 700; }
+
+.doc-tabela { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+.doc-tabela th {
+  text-align: left;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  color: var(--cinza);
+  border-bottom: 2px solid var(--tinta);
+  padding: 6px 10px 6px 0;
+}
+.doc-tabela td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--risca); vertical-align: top; }
+.doc-tabela th:last-child, .doc-preco { text-align: right; padding-right: 0; white-space: nowrap; }
+.doc-tabela th:nth-child(2), .doc-tabela td:nth-child(2) { width: 22%; }
+
+.doc-total { margin: 18px 0; font-size: 26px; text-align: right; }
+.doc-linha { margin: 6px 0; }
+p.doc-extra { margin: 6px 0; }
+
+/* margin-top:auto encosta o nome da empresa ao fundo da folha, mesmo quando o
+   orçamento é curto — senão ficava a meio da página. */
+.doc-rodape {
+  margin-top: auto;
+  padding-top: 34px;
+  text-align: right;
+  color: var(--cinza);
+  font-size: 16px;
+}
+
+/* ---------- impressão ---------- */
+
+@media print {
+  /* Margem a zero e depois reposta na folha: é isto que tira o cabeçalho e o
+     rodapé que o Chrome acrescenta sozinho (URL, data, número da página). */
+  @page { size: A4; margin: 0; }
+
+  html, body { height: auto; overflow: visible; background: #fff; }
+  .app { display: block; height: auto; }
+  .painel-esquerdo, button, .barra-acoes { display: none !important; }
+
+  .painel-direito { padding: 0; display: block; }
+  .folha {
+    border: 0; box-shadow: none; border-radius: 0;
+    overflow: visible; height: auto; padding: 2cm;
+    /* Uma folha A4 inteira, para o nome da empresa cair mesmo no canto de baixo.
+       295mm em vez de 297mm: a folga evita que o arredondamento crie uma
+       segunda página em branco. */
+    min-height: 295mm;
+  }
+  .doc-tabela { page-break-inside: auto; }
+  .doc-tabela tr { page-break-inside: avoid; }
+}

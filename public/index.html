@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orçamentos</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+
+  <section class="painel painel-esquerdo">
+
+    <div id="modo-falar" class="modo">
+      <button id="btn-falar" class="btn-microfone" type="button">
+        <span class="icone" aria-hidden="true">&#127908;</span>
+        <span id="btn-falar-texto">FALAR</span>
+      </button>
+      <p class="ajuda" id="ajuda">Carregue na barra de espaços e fale.</p>
+      <div class="transcricao" id="transcricao"></div>
+      <button id="btn-escrever" class="btn-secundario" type="button" hidden>Escrever</button>
+    </div>
+
+    <div id="modo-escrever" class="modo" hidden>
+      <p class="ajuda">Cada trabalho numa linha:<br><b>descrição | quantidade | preço</b></p>
+      <textarea id="editor" spellcheck="false" aria-label="Texto do orçamento"></textarea>
+      <div class="botoes">
+        <button id="btn-guardar" class="btn-principal" type="button">Guardar</button>
+        <button id="btn-cancelar" class="btn-secundario" type="button">Cancelar</button>
+      </div>
+    </div>
+
+    <p class="erro" id="erro" hidden></p>
+  </section>
+
+  <section class="painel painel-direito">
+    <div class="folha" id="folha">
+      <header class="doc-cabecalho">
+        <h1 id="negocio-nome"></h1>
+        <p id="negocio-telefone"></p>
+      </header>
+      <p class="doc-data" id="doc-data"></p>
+      <div id="doc-corpo">
+        <p class="vazio">Aqui vai aparecer o orçamento.</p>
+      </div>
+      <footer class="doc-rodape" id="negocio-empresa"></footer>
+    </div>
+    <div class="barra-acoes">
+      <button id="btn-imprimir" class="btn-imprimir" type="button" disabled>IMPRIMIR</button>
+      <button id="btn-novo" class="btn-secundario" type="button">Novo orçamento</button>
+    </div>
+  </section>
+
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

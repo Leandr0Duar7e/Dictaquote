@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orcamentos-acacio",
+  "main": "src/index.js",
+  "compatibility_date": "2026-08-22",
+
+  // Static assets are matched FIRST. Anything that is not a file on disk
+  // (i.e. /api/*) falls through to the fetch handler in src/index.js.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+
+  // Modelo de reserva quando o Gemini falha ou está no limite.
+  // Grátis: 10 mil neurónios por dia.
+  //
+  // ATENÇÃO: os bindings de AI não funcionam em modo local. Ligam-se sempre aos
+  // servidores da Cloudflare, mesmo em desenvolvimento. Consequência prática:
+  // o `wrangler dev` só arranca depois de um `wrangler login`. Os testes não
+  // precisam disso — usam `remoteBindings: false` e o caminho de reserva falha
+  // de propósito, que é o que eles verificam.
+  "ai": {
+    "binding": "AI"
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  // O Access (política "Familia Leandro") está ligado ao Worker com o âmbito
+  // "All traffic", por isso cobre este domínio, as rotas e as previews.
+  // O workers.dev fica desligado: menos um sítio por onde entrar.
+  "workers_dev": false,
+
+  // Cria o registo de DNS e o certificado sozinho, porque leandroduarte.dev já
+  // é uma zona desta conta.
+  "routes": [
+    { "pattern": "acacio.leandroduarte.dev", "custom_domain": true }
+  ]
+}
