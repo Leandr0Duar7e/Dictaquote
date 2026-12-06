@@ -1,0 +1,3 @@
+# Access AUD tag: not a secret (it is in every Access JWT and in the login redirect).
+9b5ca80b4731c14a75b05c2c2920956f4a694579:wrangler.jsonc:generic-api-key:30
+9b5ca80b4731c14a75b05c2c2920956f4a694579:test/acesso.test.js:generic-api-key:18
