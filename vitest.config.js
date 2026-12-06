@@ -1,5 +1,12 @@
 import { defineConfig } from "vitest/config";
 import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { existsSync, copyFileSync } from "node:fs";
+
+// public/config.js tem os dados reais e não está no git. Num clone novo, os
+// testes usam o modelo com o telefone fictício. Nunca escreve por cima.
+if (!existsSync("./public/config.js")) {
+  copyFileSync("./public/config.example.js", "./public/config.js");
+}
 
 export default defineConfig({
   plugins: [

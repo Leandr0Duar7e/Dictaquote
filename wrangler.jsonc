@@ -32,6 +32,10 @@
   // O workers.dev fica desligado: menos um sítio por onde entrar.
   "workers_dev": false,
 
+  // Sem URLs de preview: o código é público, e cada versão teria um endereço
+  // próprio. Explícito para não depender do valor por omissão.
+  "preview_urls": false,
+
   // Cria o registo de DNS e o certificado sozinho, porque leandroduarte.dev já
   // é uma zona desta conta.
   "routes": [
