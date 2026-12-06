@@ -10,8 +10,13 @@ describe("segurança", () => {
     const chave = env.GEMINI_API_KEY;
     expect(chave).toBeTruthy();
 
+    // Pelo env.ASSETS, que é quem serve estes ficheiros em produção. Pelo SELF
+    // todos dariam o 404 do Worker e o teste passava sem ver ficheiro nenhum.
     for (const caminho of ["/", "/app.js", "/config.js", "/documento.js", "/style.css"]) {
-      const corpo = await (await SELF.fetch(`https://exemplo.test${caminho}`)).text();
+      const r = await env.ASSETS.fetch(new Request(`https://exemplo.test${caminho}`));
+      expect(r.status, caminho).toBe(200);
+      const corpo = await r.text();
+      expect(corpo.length, caminho).toBeGreaterThan(0);
       expect(corpo, `${caminho} contém a chave`).not.toContain(chave);
       expect(corpo, `${caminho} contém um prefixo de chave Google`).not.toContain("AIza");
     }
@@ -43,6 +48,22 @@ describe("segurança", () => {
     });
     expect(semTipo.status).toBe(400);
 
+    // Procurar "application/json" dentro do tipo deixava passar isto, que um
+    // browser envia de outro site sem pedir licença (sem preflight).
+    const disfarcado = await SELF.fetch("https://exemplo.test/api/compor", {
+      method: "POST",
+      body: JSON.stringify({ documento: "", ditado: "x" }),
+      headers: { "content-type": "text/plain; x=application/json" },
+    });
+    expect(disfarcado.status).toBe(400);
+
+    const comCharset = await SELF.fetch(
+      "https://exemplo.test/api/compor",
+      post({ documento: "", ditado: "" }, { "content-type": "Application/JSON; charset=utf-8" }),
+    );
+    expect(comCharset.status).toBe(400); // passa o tipo; o 400 é do ditado vazio
+    expect((await comCharset.json()).erro).toBe("Não percebi o que disse.");
+
     const jsonPartido = await SELF.fetch("https://exemplo.test/api/compor", post("{isto não é json"));
     expect(jsonPartido.status).toBe(400);
   });
@@ -71,6 +92,18 @@ describe("segurança", () => {
     expect(corpo).not.toContain("UNAUTHENTICATED");
     expect(corpo).not.toContain("API key");
     expect(JSON.parse(corpo).erro).toBe("Não consegui escrever o orçamento. Tente outra vez.");
+  });
+
+  it("recusa pedidos vindos de outro site, mesmo com o cookie do Access", async () => {
+    const espia = proibirChamadas();
+    for (const origem of ["cross-site", "same-site"]) {
+      const r = await SELF.fetch(
+        "https://exemplo.test/api/compor",
+        post({ documento: "", ditado: "pintar a sala" }, { "content-type": "application/json", "sec-fetch-site": origem }),
+      );
+      expect(r.status, origem).toBe(403);
+    }
+    expect(espia.chamadas).toHaveLength(0);
   });
 
   // Não há chamador legítimo noutra origem. Um "*" deixava qualquer site

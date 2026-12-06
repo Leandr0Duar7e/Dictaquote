@@ -9,8 +9,8 @@ describe("funcionalidade", () => {
   it("escreve um orçamento novo a partir do que foi ditado", async () => {
     const espia = simularGemini(() =>
       [
-        "Cliente: André Silva",
-        "Local: Rua das Flores",
+        "Cliente: André Exemplo",
+        "Local: Rua Exemplo",
         "",
         "Trabalhos:",
         "- Pintar a parede da sala | 2 dias | 300 €",
@@ -25,13 +25,13 @@ describe("funcionalidade", () => {
       post({
         documento: "",
         ditado:
-          "orçamento para o senhor André na Rua das Flores, pintar a parede da sala, dois dias, trezentos euros, material cento e cinquenta, total quatrocentos e cinquenta",
+          "orçamento para o senhor André na Rua Exemplo, pintar a parede da sala, dois dias, trezentos euros, material cento e cinquenta, total quatrocentos e cinquenta",
       }),
     );
 
     expect(resposta.status).toBe(200);
     const dados = await resposta.json();
-    expect(dados.documento).toContain("Cliente: André Silva");
+    expect(dados.documento).toContain("Cliente: André Exemplo");
     expect(dados.documento).toContain("- Pintar a parede da sala | 2 dias | 300 €");
     expect(espia.chamadas).toHaveLength(1);
   });
@@ -40,7 +40,7 @@ describe("funcionalidade", () => {
   // ditada apagava tudo o resto sem ninguém dar por nada.
   it("manda o documento atual junto com a correção e devolve-o inteiro", async () => {
     const atual = [
-      "Cliente: André Silva",
+      "Cliente: André Exemplo",
       "",
       "Trabalhos:",
       "- Pintar a parede da sala | 2 dias | 300 €",
@@ -70,7 +70,7 @@ describe("funcionalidade", () => {
 
     // e o que voltou continua a ser o documento todo
     const dados = await resposta.json();
-    expect(dados.documento).toContain("Cliente: André Silva");
+    expect(dados.documento).toContain("Cliente: André Exemplo");
     expect(dados.documento).toContain("- Material | | 150 €");
     expect(dados.documento).toContain("350 €");
   });
@@ -78,7 +78,7 @@ describe("funcionalidade", () => {
   // Teste 6 — um modelo que reescreve texto já correto é pior que modelo nenhum.
   it("devolve o texto revisto exatamente igual quando não há erros", async () => {
     const limpo = [
-      "Cliente: André Silva",
+      "Cliente: André Exemplo",
       "",
       "Trabalhos:",
       "- Pintar a parede da sala | 2 dias | 300 €",

@@ -30,8 +30,19 @@ export default {
       return resposta({ erro: "Método não permitido." }, 405, { Allow: "POST" });
     }
 
-    const tipo = request.headers.get("content-type") || "";
-    if (!tipo.toLowerCase().includes("application/json")) {
+    // Só a própria página chama a API. Um browser marca os pedidos vindos de
+    // outro site (incluindo outro subdomínio de leandroduarte.dev, que levaria
+    // o cookie do Access); esses ficam à porta. Sem o cabeçalho (curl, browsers
+    // antigos) segue, e o Access continua à frente.
+    const origem = request.headers.get("sec-fetch-site");
+    if (origem && origem !== "same-origin") {
+      return resposta({ erro: "Pedido inválido." }, 403);
+    }
+
+    // O tipo tem de ser exatamente application/json. Um "text/plain; x=application/json"
+    // passaria numa procura por substring, e o browser envia-o de outro site sem preflight.
+    const tipo = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (tipo !== "application/json") {
       return resposta({ erro: "Pedido inválido." }, 400);
     }
 

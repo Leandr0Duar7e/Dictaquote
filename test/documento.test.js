@@ -5,7 +5,7 @@ describe("desenhar o documento", () => {
   // Teste 7
   it("nunca perde uma linha que não reconhece", () => {
     const texto = [
-      "Cliente: André Silva",
+      "Cliente: André Exemplo",
       "Trabalhos:",
       "- Pintar a sala | 2 dias | 300 €",
       "Combinado por telefone na terça-feira",   // não corresponde a nada
@@ -19,7 +19,7 @@ describe("desenhar o documento", () => {
   // Teste 8 — o teste que fixa a regra toda: a app nunca faz contas.
   it("imprime o total ditado mesmo quando não bate certo com as parcelas", () => {
     const texto = [
-      "Cliente: André Silva",
+      "Cliente: André Exemplo",
       "Trabalhos:",
       "- Pintar a sala | 2 dias | 300 €",
       "- Material | | 150 €",
@@ -33,9 +33,9 @@ describe("desenhar o documento", () => {
 
   // Teste 9
   it("mantém os acentos portugueses intactos", () => {
-    const texto = "Cliente: João Conceição\nNotas: Demolição da divisão, três operários";
+    const texto = "Cliente: João Exemplo\nNotas: Demolição da divisão, três operários";
     const html = renderizarDocumento(texto);
-    expect(html).toContain("João Conceição");
+    expect(html).toContain("João Exemplo");
     expect(html).toContain("Demolição da divisão, três operários");
     expect(html).not.toContain("&#");
   });
@@ -49,8 +49,8 @@ describe("desenhar o documento", () => {
   it("lê o formato completo", () => {
     const doc = analisar(
       [
-        "Cliente: André Silva",
-        "Local: Rua das Flores, Lisboa",
+        "Cliente: André Exemplo",
+        "Local: Rua Exemplo, Lisboa",
         "",
         "Trabalhos:",
         "- Pintar a sala | 2 dias | 300 €",
@@ -62,8 +62,8 @@ describe("desenhar o documento", () => {
       ].join("\n"),
     );
 
-    expect(doc.cliente).toBe("André Silva");
-    expect(doc.local).toBe("Rua das Flores, Lisboa");
+    expect(doc.cliente).toBe("André Exemplo");
+    expect(doc.local).toBe("Rua Exemplo, Lisboa");
     expect(doc.itens).toHaveLength(2);
     expect(doc.itens[1]).toEqual({ descricao: "Material", quantidade: "", preco: "150 €" });
     expect(doc.total).toBe("450 €");

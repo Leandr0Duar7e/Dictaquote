@@ -11,7 +11,9 @@
 
 - **The LLM never does arithmetic.** He dictates every number, the total included; a golden test pins that a total that disagrees with its line items is printed as dictated.
 - **One string is the whole state.** Dictation, manual edits and the printed page all come from the same `documentoTexto`, so there is nothing to keep in sync.
-- **It never leaves him stuck.** Gemini first, Workers AI as the fallback, every error mapped to one large button, `window.print()` instead of a PDF library so `ã ç õ` just work.
+- **It never leaves him stuck.** Gemini first, Workers AI as the fallback, every error tells him which big button to press, `window.print()` instead of a PDF library so `ã ç õ` just work.
+
+**Language:** the code, comments, prompts and UI are in European Portuguese on purpose: the user is Portuguese, and the model follows instructions best in the language it must answer in.
 
 **Stack:** Cloudflare Workers + static assets · Gemini (`gemini-3.5-flash-lite`) · Workers AI fallback (Llama 3.1 8B) · Web Speech API · vanilla JS, no build step · Vitest on `@cloudflare/vitest-pool-workers`.
 
@@ -34,14 +36,14 @@
 
 ```
 Browser (Chrome)                      Cloudflare edge
-  spacebar → SpeechRecognition          [Cloudflare Access — Google login]
+  spacebar → SpeechRecognition          [Cloudflare Access — allow-list]
        ↓ transcript                              ↓
   documentoTexto  ──POST──────────────▶  Worker  src/index.js
        ↓                                   ├─ Gemini  (secret key)
   render → window.print()                  └─ fallback: Workers AI
 ```
 
-**All state is one string: `documentoTexto`** (`public/app.js:9`).
+**All state is one string: `documentoTexto`** (`public/app.js`); the current quote is also kept in `localStorage` until he presses "Novo orçamento".
 Dictation rewrites it, Escrever edits it, the right panel is just it rendered.
 No second representation, no parse/serialise round-trip to fall out of sync.
 
@@ -55,14 +57,14 @@ No second representation, no parse/serialise round-trip to fall out of sync.
 
 | Path | Lines | What |
 |---|---|---|
-| `src/index.js` | 187 | Whole backend: routing, guards, both model calls, error sanitising |
+| `src/index.js` | 198 | Whole backend: routing, guards, both model calls, error sanitising |
 | `src/prompts.js` | 76 | The two system prompts — more behaviour lives here than in the code |
 | `public/documento.js` | 117 | Text → HTML. Pure function. Also the XSS boundary |
 | `public/app.js` | 253 | Speech, state, fetch, print |
 | `public/config.example.js` | 11 | Business name, phone, company footer. Copy to `public/config.js` (gitignored) — the only file to personalise |
 | `public/style.css` | 226 | Screen + print stylesheet |
 | `wrangler.jsonc` | 44 | Bindings, custom domain, deploy config |
-| `test/` | 19 tests | infra · funcionalidade · documento · segurança |
+| `test/` | 20 tests | infra · funcionalidade · documento · segurança |
 
 No runtime dependencies. No framework, no build step. Only devDeps: wrangler, vitest.
 
@@ -71,8 +73,8 @@ No runtime dependencies. No framework, no build step. Only devDeps: wrangler, vi
 Both prompts emit this, and `documento.js` parses it:
 
 ```
-Cliente: André Silva
-Local: Rua das Flores, Lisboa
+Cliente: André Exemplo
+Local: Rua Exemplo, Lisboa
 
 Trabalhos:
 - Pintar a parede da sala | 2 dias | 300 €
@@ -95,8 +97,8 @@ npm install
 cp public/config.example.js public/config.js   # your name, phone, company (tests do this for you)
 cp .dev.vars.example .dev.vars                  # your Gemini key, for wrangler dev only
 npx wrangler secret put GEMINI_API_KEY          # the key in production
-npx vitest run        # 19 tests, offline, model stubbed
-npx wrangler dev      # local at :8787 — needs `wrangler login` (see gotchas)
+npx vitest run        # 20 tests, offline, model stubbed
+npx wrangler dev      # local at :8787 — needs `wrangler login` (see docs/OPERATIONS.md)
 npx wrangler deploy   # straight to Cloudflare. No CI, no GitHub in the path
 npx wrangler rollback <version-id>   # undo a bad deploy
 ```
@@ -118,13 +120,13 @@ Deploys go from laptop → Cloudflare API directly; nothing deploys from GitHub.
 
 ## Evaluation
 
-`npx vitest run`: **19 tests**, offline, model stubbed, about 1 s.
+`npx vitest run`: **20 tests**, offline, model stubbed, about 1 s.
 
 | Suite | Tests | What it pins |
 |---|---|---|
 | `documento` | 6 | **Golden test: "imprime o total ditado mesmo quando não bate certo com as parcelas"** (300 + 150, total dictated as 500, prints 500). Unknown lines kept, accents intact, HTML escaped, full format parsed, empty input. |
 | `funcionalidade` | 4 | New quote from dictation; a correction sends the current doc and gets it back whole; review returns clean text unchanged; empty dictation never reaches the model. |
-| `segurança` | 5 | The API key is never in any browser file nor in an error; oversized bodies are rejected before any model call; POST + JSON only; no CORS. |
+| `segurança` | 6 | The API key is never in any served file nor in an error; oversized bodies are rejected before any model call; POST with exact `application/json` only; cross-site requests refused; no CORS. |
 | `infra` | 4 | Assets served; `/api/*` falls through to the Worker; unknown API routes answer JSON, not the page. |
 
 Model quality (European Portuguese, no invented items) is checked by hand against real
@@ -133,77 +135,36 @@ dictations, not in CI: the tests prove the plumbing and the rules, not the prose
 ## Limitations / what I'd do next
 
 - **Chrome only.** The Web Speech API is Chrome's; Safari/Firefox show a message instead.
-- **No saved quotes.** Each quote lives in the page until printed. Next: keep the last few in `localStorage`.
+- **No quote history.** The current quote survives a reload (`localStorage`) until "Novo orçamento"; older ones are only on paper. Next: keep the last few.
 - **The fallback model is weaker** at European Portuguese. Next: an eval set of real dictations scored for pt-PT vocabulary and untouched numbers, run against both models whenever the Gemini model changes.
 - **Free-tier Gemini.** It fails closed with 429 instead of billing; fine for 3 users, not for more.
 - **Next:** verify the Cloudflare Access JWT inside the Worker as a second auth layer (see Security).
 
 ---
 
-## When it breaks
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| Quotes still work but Portuguese got worse | Gemini model retired → running on the Llama fallback | Update `MODELO_GEMINI` in `src/index.js:6` |
-| "Não consegui escrever o orçamento" | Both models failed | Check Cloudflare Worker logs |
-| Speech does nothing | Not Chrome, or mic permission revoked | App says so on screen |
-| Just deployed something broken | — | `wrangler rollback` |
-
-**`src/index.js:6` is the line most likely to need changing.** Google renames and
-retires Flash variants often. When it happens the app does *not* go down — it falls back
-to Workers AI and keeps producing quotes until you get to it.
-
-## Build gotchas
-
-Hard-won; don't undo these without knowing why.
-
-- **vitest must stay on 4.x.** `@cloudflare/vitest-pool-workers` requires `^4.1.0`;
-  vitest 5 breaks the harness.
-- **`compatibility_date` is 2026-08-22, not "today".** The workerd bundled with the test
-  pool rejects anything newer.
-- **AI bindings have no local mode.** They always reach Cloudflare's servers, so
-  `wrangler dev` won't start until `wrangler login`. Tests are unaffected —
-  `remoteBindings: false` in `vitest.config.js`.
-- **In tests, `SELF` bypasses the static-asset router.** Assets go through `env.ASSETS`,
-  API through `SELF`. Testing everything via `SELF` returns 404 for every file and looks
-  like a broken app.
-- **Pool 0.22 removed `fetchMock`** and replaced `defineWorkersConfig` with a
-  `cloudflareTest()` plugin. Outbound calls are stubbed with `vi.stubGlobal("fetch")`.
-- **Print:** `@page { margin: 0 }` + padding on `.folha` is what suppresses Chrome's
-  auto URL/date header. `min-height: 295mm` (not 297) avoids a phantom blank page.
-- **No PDF library on purpose.** jsPDF's built-in fonts mangle `ã ç õ` unless you embed a
-  TTF. `window.print()` renders real HTML, so accents just work.
-
----
-
 ## Security
 
 - **Key** lives in a Worker secret. Never in the bundle, never in git (`.dev.vars` is
-  gitignored). `src/index.js:132` throws only the HTTP status, never the upstream body —
+  gitignored). `comGemini()` throws only the HTTP status, never the upstream body —
   Google's 401 body echoes back the key you sent.
-- **Access runs before the Worker.** Verified: `POST /api/compor` with no cookie returns
-  302 to the login and never reaches the code. Policy `Familia Leandro`, three exact
-  emails (not a domain match), Google only, 1-month sessions.
+- **Cloudflare Access with an allow-list runs before the Worker.** A request without a
+  session is redirected to the login and never reaches the code.
+- **The API only answers its own page:** exact `application/json` content type, and
+  requests a browser marks as coming from another site (`Sec-Fetch-Site`) are refused.
 - **Prompt injection isn't a real threat here**: no untrusted input channel, and the model
-  has no tools. Its output is only ever rendered as text, escaped in `documento.js:111`.
+  has no tools. Its output is only ever rendered as text, escaped by `esc()` in `documento.js`.
 - **Quota**: size cap rejects oversized bodies before any model call; Gemini free tier
   fails closed with 429 rather than billing.
 
 Known soft spots, not exploitable today:
 - `esc()` doesn't escape `'` — safe only because every interpolation is in a text-node
   position. Breaks if anyone interpolates into an HTML attribute.
-- No second auth layer. If the Access policy were removed the Worker would serve everyone.
-  Belt-and-braces option: verify `Cf-Access-Jwt-Assertion` in the Worker.
-- Access MFA is deliberately off for UX — security rests on his Google account, so 2FA
-  belongs there.
+- No second auth layer yet. If the Access policy were removed the Worker would serve
+  everyone. Next: verify `Cf-Access-Jwt-Assertion` in the Worker.
 
-## Consoles
+## Operations
 
-- Worker: `dash.cloudflare.com` → Compute (Workers) → `orcamentos-acacio`
-- Access policy: `one.dash.cloudflare.com` → Access controls → Policies
-- Identity provider: Zero Trust → Integrations → Identity providers
-- Team domain: `leandroduarte.cloudflareaccess.com`
-- Gemini key: https://aistudio.google.com/apikey
+Runbook, build gotchas and what to do when it breaks: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Licence
 
