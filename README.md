@@ -57,14 +57,15 @@ No second representation, no parse/serialise round-trip to fall out of sync.
 
 | Path | Lines | What |
 |---|---|---|
-| `src/index.js` | 198 | Whole backend: routing, guards, both model calls, error sanitising |
+| `src/index.js` | 206 | Whole backend: routing, guards, both model calls, error sanitising |
+| `src/acesso.js` | 105 | Second auth layer: verifies the Cloudflare Access JWT |
 | `src/prompts.js` | 76 | The two system prompts — more behaviour lives here than in the code |
 | `public/documento.js` | 117 | Text → HTML. Pure function. Also the XSS boundary |
 | `public/app.js` | 253 | Speech, state, fetch, print |
 | `public/config.example.js` | 11 | Business name, phone, company footer. Copy to `public/config.js` (gitignored) — the only file to personalise |
 | `public/style.css` | 226 | Screen + print stylesheet |
-| `wrangler.jsonc` | 44 | Bindings, custom domain, deploy config |
-| `test/` | 20 tests | infra · funcionalidade · documento · segurança |
+| `wrangler.jsonc` | 51 | Bindings, custom domain, deploy config |
+| `test/` | 24 tests | infra · funcionalidade · documento · segurança |
 
 No runtime dependencies. No framework, no build step. Only devDeps: wrangler, vitest.
 
@@ -97,7 +98,7 @@ npm install
 cp public/config.example.js public/config.js   # your name, phone, company (tests do this for you)
 cp .dev.vars.example .dev.vars                  # your Gemini key, for wrangler dev only
 npx wrangler secret put GEMINI_API_KEY          # the key in production
-npx vitest run        # 20 tests, offline, model stubbed
+npx vitest run        # 24 tests, offline, model stubbed
 npx wrangler dev      # local at :8787 — needs `wrangler login` (see docs/OPERATIONS.md)
 npx wrangler deploy   # straight to Cloudflare. No CI, no GitHub in the path
 npx wrangler rollback <version-id>   # undo a bad deploy
@@ -120,13 +121,14 @@ Deploys go from laptop → Cloudflare API directly; nothing deploys from GitHub.
 
 ## Evaluation
 
-`npx vitest run`: **20 tests**, offline, model stubbed, about 1 s.
+`npx vitest run`: **24 tests**, offline, model stubbed, about 1 s.
 
 | Suite | Tests | What it pins |
 |---|---|---|
 | `documento` | 6 | **Golden test: "imprime o total ditado mesmo quando não bate certo com as parcelas"** (300 + 150, total dictated as 500, prints 500). Unknown lines kept, accents intact, HTML escaped, full format parsed, empty input. |
 | `funcionalidade` | 4 | New quote from dictation; a correction sends the current doc and gets it back whole; review returns clean text unchanged; empty dictation never reaches the model. |
 | `segurança` | 6 | The API key is never in any served file nor in an error; oversized bodies are rejected before any model call; POST with exact `application/json` only; cross-site requests refused; no CORS. |
+| `acesso` | 4 | No token, forged signature, wrong audience, wrong issuer, expired or malformed token: all refused before the model; no configuration means refuse everything. |
 | `infra` | 4 | Assets served; `/api/*` falls through to the Worker; unknown API routes answer JSON, not the page. |
 
 Model quality (European Portuguese, no invented items) is checked by hand against real
@@ -138,7 +140,6 @@ dictations, not in CI: the tests prove the plumbing and the rules, not the prose
 - **No quote history.** The current quote survives a reload (`localStorage`) until "Novo orçamento"; older ones are only on paper. Next: keep the last few.
 - **The fallback model is weaker** at European Portuguese. Next: an eval set of real dictations scored for pt-PT vocabulary and untouched numbers, run against both models whenever the Gemini model changes.
 - **Free-tier Gemini.** It fails closed with 429 instead of billing; fine for 3 users, not for more.
-- **Next:** verify the Cloudflare Access JWT inside the Worker as a second auth layer (see Security).
 
 ---
 
@@ -149,6 +150,9 @@ dictations, not in CI: the tests prove the plumbing and the rules, not the prose
   Google's 401 body echoes back the key you sent.
 - **Cloudflare Access with an allow-list runs before the Worker.** A request without a
   session is redirected to the login and never reaches the code.
+- **The Worker checks Access's signed token itself** (`src/acesso.js`): RS256 signature
+  against the team's keys, issuer, audience, expiry. If the Access policy were ever
+  removed, the API would refuse everyone instead of serving them. Fails closed.
 - **The API only answers its own page:** exact `application/json` content type, and
   requests a browser marks as coming from another site (`Sec-Fetch-Site`) are refused.
 - **Prompt injection isn't a real threat here**: no untrusted input channel, and the model
@@ -159,8 +163,6 @@ dictations, not in CI: the tests prove the plumbing and the rules, not the prose
 Known soft spots, not exploitable today:
 - `esc()` doesn't escape `'` — safe only because every interpolation is in a text-node
   position. Breaks if anyone interpolates into an HTML attribute.
-- No second auth layer yet. If the Access policy were removed the Worker would serve
-  everyone. Next: verify `Cf-Access-Jwt-Assertion` in the Worker.
 
 ## Operations
 

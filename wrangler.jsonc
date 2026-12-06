@@ -27,7 +27,7 @@
   // a equipa e a audiência aparecem no próprio redirecionamento para o login.
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://leandroduarte.cloudflareaccess.com",
-    "ACCESS_AUD": "e89c1799410dafc5d6a51d2d622eddab3d026328114f1b94f477e2ec00576dca"
+    "ACCESS_AUD": "e89c1799410dafc5d6a51d2d622eddab3d026328114f1b94f477e2ec00576dca" // gitleaks:allow (público: aparece no redirecionamento do login)
   },
 
   "observability": {

@@ -1,4 +1,4 @@
-import { SELF } from "cloudflare:test";
+import { SELF, env } from "cloudflare:test";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { proibirChamadas, simularGemini, tokenAccess } from "./ajuda.js";
 import { motivoRecusa } from "../src/acesso.js";
@@ -15,7 +15,8 @@ const pedido = (token) =>
     body: JSON.stringify({ documento: "", ditado: "pintar a sala trezentos euros" }),
   });
 
-const ENV = { ACCESS_TEAM_DOMAIN: "https://leandroduarte.cloudflareaccess.com", ACCESS_AUD: "e89c1799410dafc5d6a51d2d622eddab3d026328114f1b94f477e2ec00576dca" };
+// Os valores verdadeiros vêm do wrangler.jsonc, como em produção.
+const ENV = { ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN, ACCESS_AUD: env.ACCESS_AUD };
 
 describe("acesso", () => {
   it("recusa um pedido sem token antes de chegar ao modelo", async () => {

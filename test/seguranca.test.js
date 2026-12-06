@@ -56,7 +56,7 @@ describe("segurança", () => {
     const disfarcado = await SELF.fetch("https://exemplo.test/api/compor", {
       method: "POST",
       body: JSON.stringify({ documento: "", ditado: "x" }),
-      headers: { "content-type": "text/plain; x=application/json" },
+      headers: { "content-type": "text/plain; x=application/json", "cf-access-jwt-assertion": TOKEN },
     });
     expect(disfarcado.status).toBe(400);
 
