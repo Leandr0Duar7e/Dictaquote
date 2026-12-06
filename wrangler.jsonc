@@ -23,6 +23,13 @@
     "binding": "AI"
   },
 
+  // Para o src/acesso.js confirmar o token do Access. Nenhum dos dois é segredo:
+  // a equipa e a audiência aparecem no próprio redirecionamento para o login.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://leandroduarte.cloudflareaccess.com",
+    "ACCESS_AUD": "e89c1799410dafc5d6a51d2d622eddab3d026328114f1b94f477e2ec00576dca"
+  },
+
   "observability": {
     "enabled": true
   },

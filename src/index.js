@@ -1,4 +1,5 @@
 import { PROMPT_COMPOR, PROMPT_REVER } from "./prompts.js";
+import { motivoRecusa } from "./acesso.js";
 
 // Confirmado em ai.google.dev/gemini-api/docs/models (2026-09-06).
 // A Google renomeia e reforma as variantes Flash com frequência: se um dia
@@ -24,6 +25,13 @@ export default {
     // chega aqui ou é /api/* ou não existe.
     if (url.pathname !== "/api/compor" && url.pathname !== "/api/rever") {
       return resposta({ erro: "Não encontrado." }, 404);
+    }
+
+    // Antes de tudo o resto: só passa quem trouxer um token válido do Access.
+    const recusa = await motivoRecusa(request, env);
+    if (recusa) {
+      console.error("pedido recusado:", recusa);
+      return resposta({ erro: "Sem acesso. Feche a página e entre outra vez." }, 403);
     }
 
     if (request.method !== "POST") {

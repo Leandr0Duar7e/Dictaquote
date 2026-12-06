@@ -11,7 +11,47 @@
 //
 // O simulador também é a espia: guarda tudo o que saiu e conta as chamadas.
 
+import { env } from "cloudflare:test";
 import { vi } from "vitest";
+import { _definirChavesParaTestes } from "../src/acesso.js";
+
+// --- Cloudflare Access -------------------------------------------------------
+// Em produção o Access põe um token assinado em cada pedido. Aqui fazemos de
+// Access: uma chave RSA gerada na hora, posta na cache do Worker, e tokens
+// assinados com ela. Nada sai para a rede.
+
+const KID = "chave-de-teste";
+const parDeChaves = await crypto.subtle.generateKey(
+  { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+  true,
+  ["sign", "verify"],
+);
+const publica = await crypto.subtle.exportKey("jwk", parDeChaves.publicKey);
+await _definirChavesParaTestes(env.ACCESS_TEAM_DOMAIN, [{ ...publica, kid: KID }]);
+
+/** Um token como o do Access. `mudar` altera os dados; `chave` assina com outra chave. */
+export async function tokenAccess({ mudar = {}, chave = parDeChaves.privateKey, kid = KID } = {}) {
+  const agora = Math.floor(Date.now() / 1000);
+  const dados = {
+    iss: env.ACCESS_TEAM_DOMAIN,
+    aud: [env.ACCESS_AUD],
+    email: "teste@exemplo.test",
+    iat: agora,
+    nbf: agora,
+    exp: agora + 3600,
+    ...mudar,
+  };
+  const parte = (o) => base64Url(new TextEncoder().encode(JSON.stringify(o)));
+  const assinado = `${parte({ alg: "RS256", kid, typ: "JWT" })}.${parte(dados)}`;
+  const assinatura = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", chave, new TextEncoder().encode(assinado));
+  return `${assinado}.${base64Url(new Uint8Array(assinatura))}`;
+}
+
+export const TOKEN = await tokenAccess();
+
+function base64Url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 
 export const CAMINHO_GEMINI = "generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
@@ -57,10 +97,11 @@ export function textoEnviado(pedido) {
   return pedido.contents[0].parts[0].text;
 }
 
+/** Pedido POST como o browser o faria, já com o token do Access. */
 export function post(corpo, cabecalhos) {
   return {
     method: "POST",
-    headers: cabecalhos || { "content-type": "application/json" },
+    headers: { "cf-access-jwt-assertion": TOKEN, ...(cabecalhos || { "content-type": "application/json" }) },
     body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
   };
 }

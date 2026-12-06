@@ -1,6 +1,6 @@
 import { SELF, env } from "cloudflare:test";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { simularFalhaGemini, proibirChamadas, post } from "./ajuda.js";
+import { simularFalhaGemini, proibirChamadas, post, TOKEN } from "./ajuda.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,7 +36,10 @@ describe("segurança", () => {
   // Teste 12, primeira parte
   it("só aceita POST com JSON", async () => {
     for (const method of ["GET", "PUT", "DELETE"]) {
-      const r = await SELF.fetch("https://exemplo.test/api/compor", { method });
+      const r = await SELF.fetch("https://exemplo.test/api/compor", {
+        method,
+        headers: { "cf-access-jwt-assertion": TOKEN },
+      });
       expect(r.status, method).toBe(405);
       expect(r.headers.get("allow")).toBe("POST");
     }
@@ -44,7 +47,7 @@ describe("segurança", () => {
     const semTipo = await SELF.fetch("https://exemplo.test/api/compor", {
       method: "POST",
       body: "documento=1&ditado=2",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
+      headers: { "content-type": "application/x-www-form-urlencoded", "cf-access-jwt-assertion": TOKEN },
     });
     expect(semTipo.status).toBe(400);
 
