@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 272" width="880" height="272" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">How Dictaquote works</title>
+<desc id="d">He presses the spacebar and talks; Chrome transcribes. Behind a Cloudflare Access family login, a Worker sends the current quote plus what he just said to Gemini, which formats it and never does the maths, with Workers AI as the fallback, and gets the whole quote back. The quote is one text he can edit or print in one click.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker></defs>
+<rect x="10" y="14" width="192" height="254" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-dasharray="5 5"/>
+<text x="26" y="40" font-size="13" font-weight="600" fill="#59636e" letter-spacing="0.3">IN HIS CHROME</text>
+<rect x="228" y="14" width="628" height="254" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-dasharray="5 5"/>
+<text x="244" y="40" font-size="13" font-weight="600" fill="#59636e" letter-spacing="0.3">CLOUDFLARE · €0/MONTH</text>
+<rect x="24" y="58" width="164" height="80" rx="10" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/>
+<text x="106.0" y="85" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">He talks</text>
+<text x="106.0" y="107" font-size="13" fill="#59636e" text-anchor="middle">presses the spacebar,</text>
+<text x="106.0" y="124" font-size="13" fill="#59636e" text-anchor="middle">Chrome transcribes</text>
+<rect x="24" y="174" width="164" height="80" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="106.0" y="201" font-size="15" font-weight="600" fill="#0969da" text-anchor="middle">The quote</text>
+<text x="106.0" y="223" font-size="13" fill="#59636e" text-anchor="middle">one text: edit it,</text>
+<text x="106.0" y="240" font-size="13" fill="#59636e" text-anchor="middle">or print in one click</text>
+<rect x="242" y="58" width="164" height="80" rx="10" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/>
+<text x="324.0" y="85" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Access</text>
+<text x="324.0" y="107" font-size="13" fill="#59636e" text-anchor="middle">family login,</text>
+<text x="324.0" y="124" font-size="13" fill="#59636e" text-anchor="middle">allow-list only</text>
+<rect x="460" y="58" width="164" height="80" rx="10" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/>
+<text x="542.0" y="85" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Worker</text>
+<text x="542.0" y="107" font-size="13" fill="#59636e" text-anchor="middle">sends the quote +</text>
+<text x="542.0" y="124" font-size="13" fill="#59636e" text-anchor="middle">what he just said</text>
+<rect x="678" y="58" width="164" height="80" rx="10" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/>
+<text x="760.0" y="85" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Gemini</text>
+<text x="760.0" y="107" font-size="13" fill="#59636e" text-anchor="middle">formats the quote,</text>
+<text x="760.0" y="124" font-size="13" fill="#59636e" text-anchor="middle">never does the maths</text>
+<rect x="678" y="174" width="164" height="80" rx="10" fill="#ffffff" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="760.0" y="201" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Workers AI</text>
+<text x="760.0" y="223" font-size="13" fill="#59636e" text-anchor="middle">Llama fallback</text>
+<text x="760.0" y="240" font-size="13" fill="#59636e" text-anchor="middle">if Gemini fails</text>
+<polyline points="191,98.0 238,98.0" fill="none" stroke="#8c959f" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="409,98.0 456,98.0" fill="none" stroke="#8c959f" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="627,98.0 674,98.0" fill="none" stroke="#8c959f" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<polyline points="760.0,143 760.0,169" fill="none" stroke="#8c959f" stroke-width="1.6" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<polyline points="542.0,141 542.0,214.0 193,214.0" fill="none" stroke="#8c959f" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="412.0" y="204.0" font-size="13" fill="#59636e" text-anchor="middle">the whole quote, updated</text>
+</svg>
