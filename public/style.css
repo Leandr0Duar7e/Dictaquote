@@ -149,6 +149,10 @@ button:disabled { opacity: .45; cursor: default; }
   padding: 44px 52px;
 }
 
+/* Sempre à vista quando há mais para baixo (no Mac, por omissão, esconde-se). */
+.folha::-webkit-scrollbar { width: 16px; }
+.folha::-webkit-scrollbar-thumb { background: #9a958a; border: 3px solid var(--papel); border-radius: 8px; }
+
 .doc-cabecalho { border-bottom: 3px solid var(--tinta); padding-bottom: 12px; margin-bottom: 18px; }
 .doc-cabecalho h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: .3px; }
 .doc-cabecalho p { margin: 0; color: var(--cinza); }
@@ -191,6 +195,18 @@ p.doc-extra { margin: 6px 0; }
   text-align: right;
   color: var(--cinza);
   font-size: 16px;
+}
+
+/* No ecrã a folha é mais apertada do que no papel, e o total fica sempre à
+   vista, mesmo quando os trabalhos não cabem todos. */
+@media screen {
+  .folha { padding: 22px 40px; }
+  .doc-cabecalho { padding-bottom: 6px; margin-bottom: 10px; }
+  .doc-cabecalho h1 { font-size: 26px; margin: 0; }
+  .doc-data, .doc-cliente { margin-bottom: 12px; }
+  .doc-tabela { margin-bottom: 8px; }
+  .doc-tabela td { padding-top: 7px; padding-bottom: 7px; }
+  .doc-total { position: sticky; bottom: -22px; margin: 0; padding: 8px 0; background: var(--papel); }
 }
 
 /* Carregar numa linha abre-a para escrever: o amarelo mostra que dá. */
@@ -261,6 +277,7 @@ p.doc-extra { margin: 6px 0; }
   .painel-esquerdo, button { display: none !important; }
 
   .painel-direito { padding: 0; display: block; }
+  .folha.a-preparar #doc-corpo { opacity: 1; }
   .folha {
     border: 0; box-shadow: none; border-radius: 0;
     overflow: visible; height: auto; padding: 2cm;

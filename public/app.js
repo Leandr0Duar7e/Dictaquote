@@ -46,6 +46,8 @@ const BOTAO = {
   "sem-sessao": ["ENTRAR OUTRA VEZ", "Está tudo guardado."],
 };
 
+const DICA_MUDAR = "Para mudar ou acrescentar, carregue na barra de espaços e fale.";
+
 const PROBLEMAS = {
   "bloqueado": "O microfone está bloqueado. Carregue no cadeado ao lado do endereço e permita o microfone.",
   "sem-microfone": "Não encontrei o microfone.",
@@ -135,7 +137,7 @@ function pintar() {
   const { documento, anterior, porEnviar } = guardado;
 
   btnFalarTexto.textContent = texto;
-  ajuda.textContent = haMicrofone() ? dica : "Abra esta página no Google Chrome para poder falar.";
+  ajuda.textContent = haMicrofone() ? (estado === "parado" && documento ? DICA_MUDAR : dica) : "Abra esta página no Google Chrome para poder falar.";
   btnFalar.dataset.estado = estado;
   btnFalar.disabled = !haMicrofone() || estado === "a-acabar" || estado === "a-preparar";
 
