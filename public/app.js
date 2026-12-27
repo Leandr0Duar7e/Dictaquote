@@ -205,7 +205,7 @@ function abrirEscrita(texto = guardado.documento, campo = "cliente", linha = 0) 
   aEscrever = true;
   el("app").classList.add("a-escrever");
   esconderErro();
-  btnSair.textContent = "Sair sem guardar";
+  btnSair.textContent = "Cancelar";
   docCorpo.innerHTML = renderizarFormulario(texto);
   irPara(docCorpo.querySelectorAll(`[name="${campo}"]`)[linha]);
 }
@@ -238,7 +238,7 @@ const haMudancas = () => textoDaFolha() !== escreverTexto(analisar(guardado.docu
 
 function mudouEscrita() {
   guardar({ rascunho: textoDaFolha() });
-  btnSair.textContent = "Sair sem guardar";
+  btnSair.textContent = "Cancelar";
 }
 
 function carregarNaFolha(e) {
