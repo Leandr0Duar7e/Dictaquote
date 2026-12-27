@@ -2,12 +2,17 @@ import { NEGOCIO } from "./config.js";
 import { renderizarDocumento } from "./documento.js";
 import { criarDitado, haMicrofone } from "./ditado.js";
 
-const CHAVE_GUARDADO = "orcamento-acacio";
+// Todo o estado da aplicação são estes três textos, guardados no computador
+// dele a cada mudança: se fechar a página sem querer, está tudo cá.
+const CHAVES = {
+  documento: "orcamento-acacio",               // o orçamento que está na folha
+  anterior: "orcamento-acacio-anterior",       // como estava antes da última mudança
+  porEnviar: "orcamento-acacio-por-enviar",    // o que ele disse e ainda não foi escrito
+};
+const guardado = { documento: "", anterior: null, porEnviar: "" };
 
-// Todo o estado da aplicação é esta string: o texto do orçamento.
-// O painel da direita é sempre só isto, desenhado.
-let documentoTexto = "";
-
+let desfeito = false;
+let sessaoAcabou = false;
 let ocupado = false;
 let aEscrever = false;
 
@@ -17,12 +22,14 @@ const modoEscrever = el("modo-escrever");
 const btnFalar = el("btn-falar");
 const btnFalarTexto = el("btn-falar-texto");
 const btnEscrever = el("btn-escrever");
+const btnVoltar = el("btn-voltar");
 const btnGuardar = el("btn-guardar");
 const btnCancelar = el("btn-cancelar");
 const btnImprimir = el("btn-imprimir");
 const btnNovo = el("btn-novo");
 const editor = el("editor");
 const transcricao = el("transcricao");
+const folha = el("folha");
 const docCorpo = el("doc-corpo");
 const ajuda = el("ajuda");
 const erro = el("erro");
@@ -34,6 +41,8 @@ const BOTAO = {
   "a-ouvir": ["PARAR", "Pode falar. Quando acabar, carregue outra vez na barra de espaços."],
   "a-acabar": ["ESPERE…", "A acabar de ouvir…"],
   "a-preparar": ["A ESCREVER…", "Só um momento."],
+  "por-enviar": ["TENTAR OUTRA VEZ", "O que disse está guardado."],
+  "sem-sessao": ["ENTRAR OUTRA VEZ", "O que disse está guardado."],
 };
 
 const PROBLEMAS = {
@@ -44,10 +53,10 @@ const PROBLEMAS = {
 
 const ditado = criarDitado({
   aoMudar: pintar,
-  aoOuvir: (texto) => { transcricao.textContent = texto; },
+  aoOuvir: (texto) => { mudarPorEnviar(texto); },
   aoAcabar: (texto, problema) => {
     if (problema) mostrarErro(PROBLEMAS[problema]);
-    if (texto) enviarCompor(texto);
+    if (texto) enviarDitado();
     else if (!problema) mostrarErro("Não consegui ouvir. Carregue outra vez na barra de espaços.");
   },
 });
@@ -62,12 +71,10 @@ function iniciar() {
     day: "2-digit", month: "long", year: "numeric",
   });
 
-  documentoTexto = carregar();
+  carregar();
 
-  btnFalar.addEventListener("click", () => {
-    esconderErro();
-    ditado.carregar();
-  });
+  btnFalar.addEventListener("click", botaoGrande);
+  btnVoltar.addEventListener("click", voltarAtras);
   btnEscrever.addEventListener("click", () => abrirEscrita());
   btnCancelar.addEventListener("click", fecharEscrita);
   btnGuardar.addEventListener("click", guardarEdicao);
@@ -101,59 +108,85 @@ function largarBotao(e) {
 
 /* ---------------- botão grande ---------------- */
 
+function estadoAtual() {
+  if (ocupado) return "a-preparar";
+  if (ditado.estado !== "parado") return ditado.estado;
+  if (sessaoAcabou) return "sem-sessao";
+  return guardado.porEnviar ? "por-enviar" : "parado";
+}
+
+function botaoGrande() {
+  const estado = estadoAtual();
+  esconderErro();
+  if (estado === "sem-sessao") location.reload();   // o Access pede o login e volta aqui
+  else if (estado === "por-enviar") enviarDitado();
+  else ditado.carregar();
+}
+
 function pintar() {
-  const estado = ocupado ? "a-preparar" : ditado.estado;
-  const livre = estado === "parado";
+  const estado = estadoAtual();
   const [texto, dica] = BOTAO[estado];
+  const parado = !ocupado && ditado.estado === "parado";
+  const { documento, anterior, porEnviar } = guardado;
+
   btnFalarTexto.textContent = texto;
   ajuda.textContent = haMicrofone() ? dica : "Abra esta página no Google Chrome para poder falar.";
   btnFalar.dataset.estado = estado;
   btnFalar.disabled = !haMicrofone() || estado === "a-acabar" || estado === "a-preparar";
-  btnEscrever.disabled = !livre;
-  btnNovo.disabled = !livre;
-  btnImprimir.disabled = !livre || !documentoTexto;
+
+  btnEscrever.disabled = !parado;
+  btnNovo.disabled = !parado || !documento || Boolean(porEnviar);
+  btnImprimir.disabled = !parado || !documento;
+  btnVoltar.disabled = !parado;
+  btnVoltar.hidden = !porEnviar && anterior === null;
+  btnVoltar.textContent = porEnviar ? "Apagar o que disse" : desfeito ? "Repor" : "Voltar atrás";
+  folha.classList.toggle("a-preparar", ocupado);
 }
 
 /* ---------------- servidor ---------------- */
 
-async function enviarCompor(ditado) {
-  await pedir("/api/compor", { documento: documentoTexto, ditado });
+async function enviarDitado() {
+  const novo = await pedir("/api/compor", { documento: guardado.documento, ditado: guardado.porEnviar });
+  if (novo === null) return;   // continua guardado, e o botão passa a "Tentar outra vez"
+  mudarPorEnviar("");
+  mudarDocumento(novo);
 }
 
-// Returns true if the quote was saved, false if the request failed.
+// Devolve o orçamento escrito, ou null se falhou (e o erro fica no ecrã).
 async function pedir(caminho, corpo) {
   ocupado = true;
-  pintar();
   esconderErro();
-  docCorpo.innerHTML = '<p class="vazio">A preparar o orçamento…</p>';
+  pintar();
   try {
     const resposta = await fetch(caminho, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      // Com o X-Requested-With, o Access responde 401 a uma sessão expirada em
+      // vez de mandar para a página de login, que aqui dentro não abria.
+      headers: { "content-type": "application/json", "x-requested-with": "XMLHttpRequest" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify(corpo),
     });
-    const dados = await resposta.json().catch(() => ({}));
-    if (!resposta.ok) throw new Error(dados.erro || "erro");
-    documentoTexto = dados.documento || "";
-    guardar();
-    transcricao.textContent = "";
-    return true;
-  } catch (falha) {
-    mostrarErro(
-      navigator.onLine
-        ? "Não consegui escrever o orçamento. Tente outra vez."
-        : "Sem internet. Tente daqui a pouco.",
-    );
-    return false;
+    sessaoAcabou = resposta.type === "opaqueredirect" || [401, 403].includes(resposta.status);
+    if (sessaoAcabou) {
+      mostrarErro("Precisa de entrar outra vez.");
+      return null;
+    }
+    const dados = await resposta.json();
+    if (resposta.ok && dados.documento) return dados.documento;
+    mostrarErro(dados.erro || "Não consegui escrever o orçamento.");
+  } catch {
+    mostrarErro(navigator.onLine ? "Não consegui escrever o orçamento." : "Sem internet.");
   } finally {
     ocupado = false;
-    desenhar();
+    pintar();
   }
+  return null;
 }
 
 /* ---------------- escrever à mão ---------------- */
 
-function abrirEscrita(texto = documentoTexto) {
+function abrirEscrita(texto = guardado.documento) {
   aEscrever = true;
   editor.value = texto;
   modoFalar.hidden = true;
@@ -174,29 +207,62 @@ async function guardarEdicao() {
   fecharEscrita();
   // Starting from scratch, he may write plain sentences: treat them like
   // dictation. Editing an existing quote only fixes the spelling.
-  const guardado = documentoTexto
+  const novo = guardado.documento
     ? await pedir("/api/rever", { documento: texto })
     : await pedir("/api/compor", { documento: "", ditado: texto });
   // If it failed, give him back what he typed. The error stays on screen.
-  if (!guardado) abrirEscrita(texto);
+  if (novo === null) abrirEscrita(texto);
+  else mudarDocumento(novo);
 }
 
 /* ---------------- desenhar ---------------- */
 
 function desenhar() {
-  docCorpo.innerHTML = documentoTexto
-    ? renderizarDocumento(documentoTexto)
-    : '<p class="vazio">Aqui vai aparecer o orçamento.</p>';
+  const { documento, anterior } = guardado;
+  docCorpo.innerHTML = documento
+    ? renderizarDocumento(documento)
+    : anterior
+      ? '<p class="vazio">Folha nova. Se foi sem querer, carregue em «Voltar atrás».</p>'
+      : '<p class="vazio">Aqui vai aparecer o orçamento.</p>';
   pintar();
 }
 
-function novoOrcamento() {
-  if (documentoTexto && !confirm("Começar um orçamento novo? O que está escrito desaparece.")) return;
-  documentoTexto = "";
-  transcricao.textContent = "";
-  esconderErro();
-  guardar();
+/* ---------------- mudar o orçamento ---------------- */
+
+function mudarDocumento(novo) {
+  if (novo !== guardado.documento) {
+    guardado.anterior = guardado.documento;
+    guardado.documento = novo;
+    desfeito = false;
+    guardar();
+  }
   desenhar();
+}
+
+function mudarPorEnviar(texto) {
+  guardado.porEnviar = texto;
+  transcricao.textContent = texto;
+  guardar();
+}
+
+// Troca com o anterior em vez de o deitar fora: carregar outra vez repõe.
+function voltarAtras() {
+  esconderErro();
+  if (guardado.porEnviar) {
+    sessaoAcabou = false;
+    mudarPorEnviar("");
+  } else {
+    [guardado.documento, guardado.anterior] = [guardado.anterior, guardado.documento];
+    desfeito = !desfeito;
+    guardar();
+  }
+  desenhar();
+}
+
+// Não pergunta nada: se foi sem querer, o "Voltar atrás" traz tudo de volta.
+function novoOrcamento() {
+  esconderErro();
+  mudarDocumento("");
 }
 
 function mostrarErro(mensagem) {
@@ -207,13 +273,21 @@ function esconderErro() {
   erro.hidden = true;
 }
 
-/* ---------------- rascunho ---------------- */
-// Não é persistência de dados, é uma rede de segurança: se ele fechar a página
-// sem querer, o orçamento ainda lá está quando voltar.
+/* ---------------- guardar no computador ---------------- */
 
 function guardar() {
-  try { localStorage.setItem(CHAVE_GUARDADO, documentoTexto); } catch { /* sem espaço ou modo privado */ }
+  try {
+    for (const [nome, chave] of Object.entries(CHAVES)) {
+      if (guardado[nome] === null) localStorage.removeItem(chave);
+      else localStorage.setItem(chave, guardado[nome]);
+    }
+  } catch { /* sem espaço ou modo privado */ }
 }
 function carregar() {
-  try { return localStorage.getItem(CHAVE_GUARDADO) || ""; } catch { return ""; }
+  try {
+    for (const [nome, chave] of Object.entries(CHAVES)) {
+      guardado[nome] = localStorage.getItem(chave) ?? guardado[nome];
+    }
+  } catch { /* modo privado */ }
+  transcricao.textContent = guardado.porEnviar;
 }

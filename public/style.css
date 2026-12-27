@@ -173,6 +173,10 @@ button:disabled { opacity: .45; cursor: default; }
 
 .doc-data { margin: 0 0 22px; color: var(--cinza); }
 
+/* Enquanto espera, a folha fica mais clara mas não desaparece: se desaparecesse,
+   parecia que se tinha perdido. */
+.folha.a-preparar #doc-corpo { opacity: .35; }
+
 .vazio { color: var(--cinza); font-style: italic; }
 
 .doc-cliente { margin-bottom: 22px; }
