@@ -153,10 +153,17 @@ async function comGemini(env, sistema, entrada) {
     throw new Error(`gemini HTTP ${resp.status}`);
   }
 
-  const dados = await resp.json();
-  const texto = dados?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!texto) throw new Error("gemini devolveu resposta vazia");
-  return JSON.parse(texto).documento;
+  // JSON.parse errors quote part of the text, which is a client's quote.
+  // Use a fixed message instead so it never reaches the logs.
+  let texto;
+  try {
+    const dados = await resp.json();
+    texto = dados?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (texto) return JSON.parse(texto).documento;
+  } catch {
+    throw new Error("gemini returned invalid JSON");
+  }
+  throw new Error("gemini devolveu resposta vazia");
 }
 
 async function comReserva(env, sistema, entrada) {

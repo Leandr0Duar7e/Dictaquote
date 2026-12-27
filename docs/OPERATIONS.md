@@ -19,8 +19,10 @@ to Workers AI and keeps producing quotes until you get to it.
 
 Hard-won; don't undo these without knowing why.
 
-- **vitest must stay on 4.x.** `@cloudflare/vitest-pool-workers` requires `^4.1.0`;
-  vitest 5 breaks the harness.
+- **The test harness is `@cloudflare/vitest-plugin`.** It replaced
+  `@cloudflare/vitest-pool-workers`, which gets no more updates. It accepts vitest 4.1+ and 5.
+- **Page security headers live in `public/_headers`.** The CSP only allows files from the app
+  itself, so an inline script or style, or a CDN, will be blocked until it is added there.
 - **`compatibility_date` is 2026-08-22, not "today".** The workerd bundled with the test
   pool rejects anything newer.
 - **AI bindings have no local mode.** They always reach Cloudflare's servers, so

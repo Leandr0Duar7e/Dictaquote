@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { existsSync, copyFileSync } from "node:fs";
 
 // public/config.js tem os dados reais e não está no git. Num clone novo, os

@@ -1,3 +1,4 @@
+import headersFile from "../public/_headers?raw";
 import { SELF, env } from "cloudflare:test";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { simularFalhaGemini, proibirChamadas, post, TOKEN } from "./ajuda.js";
@@ -107,6 +108,25 @@ describe("segurança", () => {
       expect(r.status, origem).toBe(403);
     }
     expect(espia.chamadas).toHaveLength(0);
+  });
+
+  // JSON.parse errors quote the text they failed to read: a client's data.
+  it("keeps the quote out of the logs when Gemini returns broken JSON", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    simularFalhaGemini(200, {
+      candidates: [{ content: { parts: [{ text: "Carlos Segredo, Rua das Flores" }] } }],
+    });
+    await SELF.fetch("https://exemplo.test/api/compor", post({ documento: "", ditado: "pintar a sala" }));
+    const logged = JSON.stringify(log.mock.calls);
+    log.mockRestore();
+    expect(logged).toContain("gemini returned invalid JSON");
+    expect(logged).not.toContain("Carlos");
+  });
+
+  it("blocks framing and outside scripts, but allows the microphone", () => {
+    expect(headersFile).toContain("script-src 'self';");
+    expect(headersFile).toContain("frame-ancestors 'none'");
+    expect(headersFile).toContain("microphone=(self)"); // dictation needs it
   });
 
   // Não há chamador legítimo noutra origem. Um "*" deixava qualquer site
