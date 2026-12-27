@@ -15,6 +15,11 @@ For whoever maintains it (me). The [README](../README.md) is the overview.
 retires Flash variants often. When it happens the app does *not* go down — it falls back
 to Workers AI and keeps producing quotes until you get to it.
 
+## Deploying
+
+Production always matches `main`: branch, test, merge to `main`, push, then `npx wrangler deploy`
+from `main`. Never deploy from a branch.
+
 ## Build gotchas
 
 Hard-won; don't undo these without knowing why.
