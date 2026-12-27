@@ -9,6 +9,7 @@ For whoever maintains it (me). The [README](../README.md) is the overview.
 | Quotes still work but Portuguese got worse | Gemini model retired → running on the Llama fallback | Update `MODELO_GEMINI` in `src/index.js` |
 | "Não consegui escrever o orçamento" | Both models failed | Check Cloudflare Worker logs |
 | Speech does nothing | Not Chrome, or mic permission revoked | App says so on screen |
+| "Entrar outra vez" on the big button | Access session expired | He presses it and logs in; his words are kept |
 | Just deployed something broken | — | `wrangler rollback` |
 
 **`MODELO_GEMINI` in `src/index.js` is the line most likely to need changing.** Google renames and
@@ -38,6 +39,8 @@ Hard-won; don't undo these without knowing why.
   like a broken app.
 - **Pool 0.22 removed `fetchMock`** and replaced `defineWorkersConfig` with a
   `cloudflareTest()` plugin. Outbound calls are stubbed with `vi.stubGlobal("fetch")`.
+- **Don't use Chrome's on-device speech model.** It is the only one that accepts `phrases`, but asking
+  for pt-PT installs the pt-BR pack. The server recogniser rejects `phrases` (checked in Chrome 159).
 - **Print:** `@page { margin: 0 }` + padding on `.folha` is what suppresses Chrome's
   auto URL/date header. `min-height: 295mm` (not 297) avoids a phantom blank page.
 - **No PDF library on purpose.** jsPDF's built-in fonts mangle `ã ç õ` unless you embed a

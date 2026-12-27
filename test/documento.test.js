@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderizarDocumento, renderizarFormulario, analisar, escreverTexto, revisaoSegura } from "../public/documento.js";
+import { renderizarDocumento, renderizarFormulario, analisar, escreverTexto, revisaoSegura, temOsNumeros } from "../public/documento.js";
 
 describe("desenhar o documento", () => {
   // Teste 7
@@ -87,7 +87,7 @@ describe("escrever na folha", () => {
   const texto = [
     "Cliente: André Exemplo", "Local: Rua Exemplo", "",
     "Trabalhos:", "- Pintar a sala | 2 dias | 300 €", "- Material |  | 150 €", "",
-    "Combinado por telefone", "", "Total: 500 €", "Prazo: 1 semana", "Notas: Começa na segunda.",
+    "Total: 500 €", "Prazo: 1 semana", "Notas: Começa na segunda.", "", "Combinado por telefone",
   ].join("\n");
 
   it("o texto vai para os campos e volta igual", () => {
@@ -110,6 +110,19 @@ describe("escrever na folha", () => {
     expect(revisaoSegura(texto.replace("André", "andre"), texto)).toBe(true);
     expect(revisaoSegura(texto, texto.replace("500 €", "450 €"))).toBe(false);
     expect(revisaoSegura(texto, texto.replace("André", "Andreia"))).toBe(false);
-    expect(revisaoSegura(texto, texto.replace("Combinado por telefone\n", ""))).toBe(false);
+    expect(revisaoSegura(texto, texto.replace("Combinado por telefone", ""))).toBe(false);
+    expect(revisaoSegura(texto, texto.replace("300", "x").replace("150", "300").replace("x", "150"))).toBe(false);
+    expect(revisaoSegura("Total: 1.500 €", "Total: 1,500 €")).toBe(false);
+    expect(revisaoSegura(texto, texto.replace("Local: Rua Exemplo\n", ""))).toBe(false);
+  });
+
+  it("um total repetido não troca com o verdadeiro ao guardar", () => {
+    const repetido = "Total: 500 €\nTotal: 600 €";
+    expect(analisar(escreverTexto(analisar(repetido))).total).toBe("500 €");
+  });
+
+  it("de raiz, nenhum número escrito pode desaparecer", () => {
+    expect(temOsNumeros("Maria, pintar 300 euros", "Cliente: Maria\n- Pintar | | 300 €")).toBe(true);
+    expect(temOsNumeros("pintar 300 euros", "- Pintar | | 30 €")).toBe(false);
   });
 });

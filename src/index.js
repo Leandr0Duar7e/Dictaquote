@@ -106,7 +106,8 @@ export default {
       if (!texto || !texto.trim()) {
         return resposta({ erro: "Não consegui escrever o orçamento. Tente outra vez." }, 502);
       }
-      return resposta({ documento: texto.trim() }, 200);
+      const final = url.pathname === "/api/compor" ? semTotalInventado(texto, documento, ditado) : texto;
+      return resposta({ documento: final.trim() }, 200);
     } catch (erro) {
       // O detalhe fica nos logs da Cloudflare; o browser recebe só isto.
       // Devolver a mensagem de erro de origem é como as chaves acabam na consola.
@@ -115,6 +116,21 @@ export default {
     }
   },
 };
+
+// O prompt proíbe contas, mas de vez em quando o modelo soma na mesma. Um total
+// que ele não ditou nem estava no orçamento sai, e volta o que lá estava.
+export function semTotalInventado(novo, documento, ditado) {
+  const LINHA = /^total[ \t]*:.*$/im;
+  const total = novo.match(LINHA)?.[0];
+  if (!total) return novo;
+
+  const soAlgarismos = (texto) => texto.replace(/[.\s]/g, "").replace(/,00?(?!\d)/g, "");
+  const valor = soAlgarismos(total).match(/\d+(,\d+)?/)?.[0];
+  const disseTotal = /total|ao todo|(fica|são|dá|faz) tudo|tudo junto/i.test(ditado);
+  if (!valor || disseTotal || soAlgarismos(`${documento} ${ditado}`).includes(valor)) return novo;
+
+  return novo.replace(LINHA, () => documento.match(LINHA)?.[0] ?? "");
+}
 
 // Gemini primeiro; se falhar, Workers AI. Nunca deixa a app sem saída.
 async function comModelo(env, sistema, entrada) {

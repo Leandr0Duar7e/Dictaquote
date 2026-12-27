@@ -16,10 +16,10 @@ const obterReconhecimento = () => window.SpeechRecognition || window.webkitSpeec
 
 export const haMicrofone = () => Boolean(obterReconhecimento());
 
-export const juntar = (a, b) => `${a} ${b}`.replace(/\s+/g, " ").trim();
+const juntar = (a, b) => `${a} ${b}`.replace(/\s+/g, " ").trim();
 
 /**
- * aoMudar(estado), aoOuvir(texto até agora), aoAcabar(texto, problema).
+ * aoMudar(), aoOuvir(texto até agora), aoAcabar(texto, problema).
  * `problema` é null, "bloqueado", "sem-microfone" ou "rede".
  */
 export function criarDitado({ aoMudar, aoOuvir, aoAcabar }) {
@@ -37,7 +37,7 @@ export function criarDitado({ aoMudar, aoOuvir, aoAcabar }) {
     desde = performance.now();
     if (novo === "a-ouvir") apitar(880);
     if (novo === "a-acabar") apitar(440);
-    aoMudar(novo);
+    aoMudar();
   }
 
   function carregar() {

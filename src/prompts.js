@@ -59,8 +59,9 @@ Usa exatamente este formato, uma informação por linha:
 
 ${FORMATO}
 
-As linhas "Local:", "Prazo:" e "Notas:" são opcionais — inclui-as só se houver
-essa informação. Cada trabalho fica numa linha começada por "- ", com os campos
+As linhas "Local:", "Total:", "Prazo:" e "Notas:" são opcionais — inclui-as só se houver
+essa informação. Se ele não disser o total, não há linha "Total:". Se ele mudar ou juntar um
+trabalho sem dizer o total novo, o total fica como estava. Cada trabalho fica numa linha começada por "- ", com os campos
 separados por "|". Se não houver quantidade, deixa esse campo vazio entre os "|".
 
 ${REGRAS_COMUNS}`;

@@ -60,8 +60,9 @@ export function escreverTexto(doc) {
       .map((i) => [i.descricao, i.quantidade, i.preco].map((c) => umaLinha(c).replaceAll("|", "/")))
       .filter((celulas) => celulas.some(Boolean))
       .map((celulas) => `- ${celulas.join(" | ")}`),
-    doc.extra.map(umaLinha),
     [linha("Total", doc.total), linha("Prazo", doc.prazo), linha("Notas", doc.notas)],
+    // No fim: se for um campo repetido, não pode passar à frente do verdadeiro.
+    doc.extra.map(umaLinha),
   ].map((bloco) => bloco.filter(Boolean));
   if (blocos[1].length) blocos[1].unshift("Trabalhos:");
   return blocos.filter((bloco) => bloco.length).map((bloco) => bloco.join("\n")).join("\n\n");
@@ -69,16 +70,22 @@ export function escreverTexto(doc) {
 
 const umaLinha = (valor) => String(valor || "").replace(/\s+/g, " ").trim();
 
+const numeros = (texto) => texto.match(/\d+(?:[.,]\d+)*/g) || [];
+
 // O modelo só pode corrigir a escrita. Se mexeu num número, no nome do cliente
 // ou perdeu uma linha, fica o que ele escreveu. Compara algarismos, não faz contas.
 export function revisaoSegura(antes, depois) {
   const [a, d] = [analisar(antes), analisar(depois)];
-  const numeros = (texto) => (texto.match(/\d+/g) || []).sort().join(" ");
   const nome = (doc) => umaLinha(doc.cliente).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  return numeros(antes) === numeros(depois)
-    && (!a.cliente || nome(a) === nome(d))
+  return numeros(escreverTexto(a)).join(" ") === numeros(escreverTexto(d)).join(" ")
+    && nome(a) === nome(d)
+    && ["local", "total", "prazo", "notas"].every((campo) => !a[campo] || d[campo])
     && d.itens.length + d.extra.length >= a.itens.length + a.extra.length;
 }
+
+// Quando ele escreve de raiz, o modelo arruma tudo de outra maneira. Aí só se
+// exige que nenhum número que ele escreveu desapareça.
+export const temOsNumeros = (antes, depois) => numeros(antes).every((n) => numeros(depois).includes(n));
 
 // data-campo e data-linha dizem que campo abrir quando ele carrega nesse sítio.
 export function renderizarDocumento(texto) {

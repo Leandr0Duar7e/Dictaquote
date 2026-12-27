@@ -1,5 +1,6 @@
 import { SELF } from "cloudflare:test";
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { semTotalInventado } from "../src/index.js";
 import { simularGemini, proibirChamadas, post } from "./ajuda.js";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -105,6 +106,27 @@ describe("funcionalidade", () => {
     await SELF.fetch("https://exemplo.test/api/rever", post({ documento: "Cliente: X" }));
     expect(instrucoes[0]).toContain("pladur");
     expect(instrucoes[1]).not.toContain("pladur");
+  });
+
+  it("tira um total que o modelo somou sozinho", async () => {
+    simularGemini(() => "Trabalhos:\n- Sala | | 300 €\n- Material | | 150 €\n\nTotal: 450 €");
+    const resposta = await SELF.fetch("https://exemplo.test/api/compor", post({ documento: "", ditado: "sala 300 € material 150 €" }));
+    expect((await resposta.json()).documento).toBe("Trabalhos:\n- Sala | | 300 €\n- Material | | 150 €");
+  });
+
+  it("repõe o total que lá estava se ele não disse outro", () => {
+    expect(semTotalInventado("- A | | 100 €\nTotal: 750 €", "Total: 650 €", "falta A 100 €")).toBe("- A | | 100 €\nTotal: 650 €");
+  });
+
+  it("não mexe num total que ele disse, seja qual for a forma", () => {
+    for (const [total, ditado] of [
+      ["500 €", "sala 300 € material 150 € total quinhentos euros"],
+      ["1.250 €", "sala 300 € são 1250 €"],
+      ["1250,00 €", "sala 300 € são 1.250 €"],
+      ["500 €", "sala 300 € fica tudo por quinhentos"],
+    ]) {
+      expect(semTotalInventado(`Total: ${total}`, "", ditado)).toBe(`Total: ${total}`);
+    }
   });
 
   it("recusa um ditado vazio sem incomodar o modelo", async () => {

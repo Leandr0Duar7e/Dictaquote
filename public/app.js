@@ -1,6 +1,6 @@
 import { NEGOCIO } from "./config.js";
 import {
-  analisar, escreverTexto, revisaoSegura,
+  analisar, escreverTexto, revisaoSegura, temOsNumeros,
   renderizarDocumento, renderizarFormulario, renderizarTrabalho,
 } from "./documento.js";
 import { criarDitado, haMicrofone } from "./ditado.js";
@@ -13,7 +13,8 @@ const CHAVES = {
   porEnviar: "orcamento-acacio-por-enviar",    // o que ele disse e ainda não foi escrito
   rascunho: "orcamento-acacio-rascunho",       // o que está a escrever na folha e não guardou
 };
-const guardado = { documento: "", anterior: null, porEnviar: "", rascunho: null };
+const VAZIO = { documento: "", anterior: null, porEnviar: "", rascunho: null };
+const guardado = { ...VAZIO };
 
 let desfeito = false;
 let sessaoAcabou = false;
@@ -83,8 +84,9 @@ function iniciar() {
   btnGuardar.addEventListener("click", guardarEdicao);
   btnImprimir.addEventListener("click", () => window.print());
   btnNovo.addEventListener("click", novoOrcamento);
+  document.addEventListener("click", umCliqueSo, { capture: true });
   document.addEventListener("keydown", teclaEspaco);
-  document.addEventListener("click", largarBotao);
+  window.addEventListener("storage", outraJanela);
   docCorpo.addEventListener("click", carregarNaFolha);
   docCorpo.addEventListener("input", mudouEscrita);
   docCorpo.addEventListener("keydown", teclaEnter);
@@ -108,8 +110,14 @@ function teclaEspaco(e) {
   if (!e.repeat && !aEscrever) btnFalar.click();   // um botão desligado ignora o click()
 }
 
-// Depois de um clique com o rato, o botão não fica à espera da próxima tecla.
-function largarBotao(e) {
+// Ele faz duplo clique em tudo. O segundo clique podia cair no botão que
+// apareceu entretanto no mesmo sítio (Guardar → Imprimir), por isso não conta.
+function umCliqueSo(e) {
+  if (e.detail > 1) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  // Depois de um clique com o rato, o botão não fica à espera da próxima tecla.
   if (e.detail) e.target.closest("button")?.blur();
 }
 
@@ -205,8 +213,7 @@ function abrirEscrita(texto = guardado.documento, campo = "cliente", linha = 0) 
 function fecharEscrita() {
   aEscrever = false;
   el("app").classList.remove("a-escrever");
-  guardado.rascunho = null;
-  guardar();
+  guardar({ rascunho: null });
   desenhar();
 }
 
@@ -230,8 +237,7 @@ function textoDaFolha() {
 const haMudancas = () => textoDaFolha() !== escreverTexto(analisar(guardado.documento));
 
 function mudouEscrita() {
-  guardado.rascunho = textoDaFolha();
-  guardar();
+  guardar({ rascunho: textoDaFolha() });
   btnSair.textContent = "Sair sem guardar";
 }
 
@@ -289,9 +295,10 @@ async function guardarEdicao() {
     : await pedir("/api/rever", { documento: texto });
   if (revisto === null) {
     mostrarErro("Está guardado. Só não consegui corrigir os erros de escrita.");
+  } else if (deRaiz) {
+    if (temOsNumeros(texto, revisto)) mudarDocumento(revisto);
   } else if (revisaoSegura(texto, revisto)) {
-    guardado.documento = revisto;   // sem mexer no anterior: "Voltar atrás" desfaz tudo o que ele mudou
-    guardar();
+    guardar({ documento: revisto });   // sem mexer no anterior: "Voltar atrás" desfaz tudo o que ele mudou
     desenhar();
   }
 }
@@ -312,30 +319,32 @@ function desenhar() {
 
 function mudarDocumento(novo) {
   if (novo !== guardado.documento) {
-    guardado.anterior = guardado.documento;
-    guardado.documento = novo;
+    guardar({ anterior: guardado.documento, documento: novo });
     desfeito = false;
-    guardar();
   }
   desenhar();
 }
 
 function mudarPorEnviar(texto) {
-  guardado.porEnviar = texto;
+  guardar({ porEnviar: texto });
   transcricao.textContent = texto;
-  guardar();
 }
 
 // Troca com o anterior em vez de o deitar fora: carregar outra vez repõe.
 function voltarAtras() {
   esconderErro();
   if (guardado.porEnviar) {
+    // Isto não tem volta, por isso só à segunda.
+    const aviso = "Carregue outra vez para apagar";
+    if (btnVoltar.textContent !== aviso) {
+      btnVoltar.textContent = aviso;
+      return;
+    }
     sessaoAcabou = false;
     mudarPorEnviar("");
   } else {
-    [guardado.documento, guardado.anterior] = [guardado.anterior, guardado.documento];
+    guardar({ documento: guardado.anterior, anterior: guardado.documento });
     desfeito = !desfeito;
-    guardar();
   }
   desenhar();
 }
@@ -356,19 +365,30 @@ function esconderErro() {
 
 /* ---------------- guardar no computador ---------------- */
 
-function guardar() {
+// Escreve só o que mudou, para não estragar o que outra janela tenha guardado.
+function guardar(mudancas) {
+  Object.assign(guardado, mudancas);
   try {
-    for (const [nome, chave] of Object.entries(CHAVES)) {
-      if (guardado[nome] === null) localStorage.removeItem(chave);
-      else localStorage.setItem(chave, guardado[nome]);
+    for (const [nome, valor] of Object.entries(mudancas)) {
+      if (valor === null) localStorage.removeItem(CHAVES[nome]);
+      else localStorage.setItem(CHAVES[nome], valor);
     }
   } catch { /* sem espaço ou modo privado */ }
 }
+
 function carregar() {
   try {
     for (const [nome, chave] of Object.entries(CHAVES)) {
-      guardado[nome] = localStorage.getItem(chave) ?? guardado[nome];
+      guardado[nome] = localStorage.getItem(chave) ?? VAZIO[nome];
     }
   } catch { /* modo privado */ }
   transcricao.textContent = guardado.porEnviar;
+}
+
+// A página aberta duas vezes: a que está parada acompanha a outra.
+function outraJanela() {
+  if (aEscrever || ocupado || ditado.estado !== "parado") return;
+  carregar();
+  desfeito = false;
+  desenhar();
 }
