@@ -1,15 +1,19 @@
 import { NEGOCIO } from "./config.js";
-import { renderizarDocumento } from "./documento.js";
+import {
+  analisar, escreverTexto, revisaoSegura,
+  renderizarDocumento, renderizarFormulario, renderizarTrabalho,
+} from "./documento.js";
 import { criarDitado, haMicrofone } from "./ditado.js";
 
-// Todo o estado da aplicação são estes três textos, guardados no computador
+// Todo o estado da aplicação são estes textos, guardados no computador
 // dele a cada mudança: se fechar a página sem querer, está tudo cá.
 const CHAVES = {
   documento: "orcamento-acacio",               // o orçamento que está na folha
   anterior: "orcamento-acacio-anterior",       // como estava antes da última mudança
   porEnviar: "orcamento-acacio-por-enviar",    // o que ele disse e ainda não foi escrito
+  rascunho: "orcamento-acacio-rascunho",       // o que está a escrever na folha e não guardou
 };
-const guardado = { documento: "", anterior: null, porEnviar: "" };
+const guardado = { documento: "", anterior: null, porEnviar: "", rascunho: null };
 
 let desfeito = false;
 let sessaoAcabou = false;
@@ -17,17 +21,14 @@ let ocupado = false;
 let aEscrever = false;
 
 const el = (id) => document.getElementById(id);
-const modoFalar = el("modo-falar");
-const modoEscrever = el("modo-escrever");
 const btnFalar = el("btn-falar");
 const btnFalarTexto = el("btn-falar-texto");
 const btnEscrever = el("btn-escrever");
 const btnVoltar = el("btn-voltar");
 const btnGuardar = el("btn-guardar");
-const btnCancelar = el("btn-cancelar");
+const btnSair = el("btn-sair");
 const btnImprimir = el("btn-imprimir");
 const btnNovo = el("btn-novo");
-const editor = el("editor");
 const transcricao = el("transcricao");
 const folha = el("folha");
 const docCorpo = el("doc-corpo");
@@ -42,7 +43,7 @@ const BOTAO = {
   "a-acabar": ["ESPERE…", "A acabar de ouvir…"],
   "a-preparar": ["A ESCREVER…", "Só um momento."],
   "por-enviar": ["TENTAR OUTRA VEZ", "O que disse está guardado."],
-  "sem-sessao": ["ENTRAR OUTRA VEZ", "O que disse está guardado."],
+  "sem-sessao": ["ENTRAR OUTRA VEZ", "Está tudo guardado."],
 };
 
 const PROBLEMAS = {
@@ -76,13 +77,17 @@ function iniciar() {
   btnFalar.addEventListener("click", botaoGrande);
   btnVoltar.addEventListener("click", voltarAtras);
   btnEscrever.addEventListener("click", () => abrirEscrita());
-  btnCancelar.addEventListener("click", fecharEscrita);
+  btnSair.addEventListener("click", sairSemGuardar);
   btnGuardar.addEventListener("click", guardarEdicao);
   btnImprimir.addEventListener("click", () => window.print());
   btnNovo.addEventListener("click", novoOrcamento);
   document.addEventListener("keydown", teclaEspaco);
   document.addEventListener("click", largarBotao);
+  docCorpo.addEventListener("click", carregarNaFolha);
+  docCorpo.addEventListener("input", mudouEscrita);
+  docCorpo.addEventListener("keydown", teclaEnter);
   desenhar();
+  if (guardado.rascunho !== null) abrirEscrita(guardado.rascunho);
 }
 
 /* ---------------- barra de espaços ---------------- */
@@ -184,35 +189,109 @@ async function pedir(caminho, corpo) {
   return null;
 }
 
-/* ---------------- escrever à mão ---------------- */
+/* ---------------- escrever na folha ---------------- */
 
-function abrirEscrita(texto = guardado.documento) {
+function abrirEscrita(texto = guardado.documento, campo = "cliente", linha = 0) {
   aEscrever = true;
-  editor.value = texto;
-  modoFalar.hidden = true;
-  modoEscrever.hidden = false;
-  editor.focus();
+  el("app").classList.add("a-escrever");
+  esconderErro();
+  btnSair.textContent = "Sair sem guardar";
+  docCorpo.innerHTML = renderizarFormulario(texto);
+  irPara(docCorpo.querySelectorAll(`[name="${campo}"]`)[linha]);
 }
 
 function fecharEscrita() {
   aEscrever = false;
-  modoEscrever.hidden = true;
-  modoFalar.hidden = false;
-  esconderErro();
+  el("app").classList.remove("a-escrever");
+  guardado.rascunho = null;
+  guardar();
+  desenhar();
+}
+
+function irPara(caixa) {
+  caixa.focus();
+  caixa.setSelectionRange(caixa.value.length, caixa.value.length);
+}
+
+function textoDaFolha() {
+  const valor = (onde, nome) => onde.querySelector(`[name="${nome}"]`).value;
+  const doc = {
+    itens: Array.from(docCorpo.querySelectorAll(".f-trabalho:not(.apagado)"), (t) => ({
+      descricao: valor(t, "descricao"), quantidade: valor(t, "quantidade"), preco: valor(t, "preco"),
+    })),
+    extra: Array.from(docCorpo.querySelectorAll('[name="extra"]'), (caixa) => caixa.value),
+  };
+  for (const nome of ["cliente", "local", "total", "prazo", "notas"]) doc[nome] = valor(docCorpo, nome);
+  return escreverTexto(doc);
+}
+
+const haMudancas = () => textoDaFolha() !== escreverTexto(analisar(guardado.documento));
+
+function mudouEscrita() {
+  guardado.rascunho = textoDaFolha();
+  guardar();
+  btnSair.textContent = "Sair sem guardar";
+}
+
+function carregarNaFolha(e) {
+  if (!aEscrever) {
+    // Carregar numa linha da folha abre-a para escrever, logo nesse sítio.
+    const sitio = e.target.closest("[data-campo]");
+    if (sitio && !btnEscrever.disabled) abrirEscrita(undefined, sitio.dataset.campo, Number(sitio.dataset.linha || 0));
+    return;
+  }
+  if (e.target.matches(".f-juntar")) {
+    e.target.insertAdjacentHTML("beforebegin", renderizarTrabalho());
+    irPara(e.target.previousElementSibling.querySelector("textarea"));
+  } else if (e.target.matches(".f-apagar")) {
+    // Fica riscado, não desaparece: carregar outra vez repõe.
+    const trabalho = e.target.closest(".f-trabalho");
+    const apagado = trabalho.classList.toggle("apagado");
+    for (const caixa of trabalho.querySelectorAll("textarea")) caixa.disabled = apagado;
+    e.target.textContent = apagado ? "Repor" : "Apagar";
+    mudouEscrita();
+  }
+}
+
+// Enter passa à caixa seguinte. Cada caixa é uma linha do orçamento.
+function teclaEnter(e) {
+  if (e.key !== "Enter" || !e.target.matches("textarea")) return;
+  e.preventDefault();
+  const caixas = [...docCorpo.querySelectorAll("textarea:enabled")];
+  const seguinte = caixas[caixas.indexOf(e.target) + 1];
+  if (seguinte && !e.repeat) irPara(seguinte);
+}
+
+// Só sai à segunda se houver alguma coisa a perder.
+function sairSemGuardar() {
+  const aviso = "Perder o que mudei";
+  if (haMudancas() && btnSair.textContent !== aviso) btnSair.textContent = aviso;
+  else fecharEscrita();
 }
 
 async function guardarEdicao() {
-  const texto = editor.value.trim();
-  if (!texto) { fecharEscrita(); return; }
+  const texto = textoDaFolha();
+  const deRaiz = !guardado.documento;
+  const mudou = haMudancas();
   fecharEscrita();
-  // Starting from scratch, he may write plain sentences: treat them like
-  // dictation. Editing an existing quote only fixes the spelling.
-  const novo = guardado.documento
-    ? await pedir("/api/rever", { documento: texto })
-    : await pedir("/api/compor", { documento: "", ditado: texto });
-  // If it failed, give him back what he typed. The error stays on screen.
-  if (novo === null) abrirEscrita(texto);
-  else mudarDocumento(novo);
+  if (!mudou) return;
+
+  // Primeiro guarda o que ele escreveu, só depois pede as correções: assim
+  // guardar nunca falha, nem sem internet.
+  mudarDocumento(texto);
+  if (!texto) return;
+
+  // De raiz, ele pode escrever tudo seguido numa caixa: trata-se como um ditado.
+  const revisto = deRaiz
+    ? await pedir("/api/compor", { documento: "", ditado: texto })
+    : await pedir("/api/rever", { documento: texto });
+  if (revisto === null) {
+    mostrarErro("Está guardado. Só não consegui corrigir os erros de escrita.");
+  } else if (revisaoSegura(texto, revisto)) {
+    guardado.documento = revisto;   // sem mexer no anterior: "Voltar atrás" desfaz tudo o que ele mudou
+    guardar();
+    desenhar();
+  }
 }
 
 /* ---------------- desenhar ---------------- */

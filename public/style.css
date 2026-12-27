@@ -10,6 +10,7 @@
   --azul-escuro: #0d3f7d;
   --vermelho: #c0322b;
   --cinza: #5a5750;
+  --amarelo: #fff8dc;
 }
 
 * { box-sizing: border-box; }
@@ -49,7 +50,6 @@ body {
 }
 
 .modo { display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1; }
-.modo[hidden] { display: none; }
 
 /* ---------- botões ---------- */
 
@@ -88,9 +88,6 @@ button:disabled { opacity: .45; cursor: default; }
   opacity: 1;
 }
 
-.btn-principal { background: var(--azul); color: #fff; }
-.btn-principal:hover { background: var(--azul-escuro); }
-
 .btn-secundario { background: #fff; color: var(--tinta); border-color: var(--risca); }
 .btn-secundario:hover { border-color: var(--cinza); }
 
@@ -103,11 +100,8 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .btn-imprimir:hover:not(:disabled) { background: #115023; }
 
-.botoes { display: flex; gap: 12px; }
-.botoes button { flex: 1; }
-
-.barra-acoes { display: flex; gap: 12px; }
-.barra-acoes .btn-secundario { flex: 1; }
+.barra-acoes, .barra-escrever { display: flex; gap: 12px; }
+.barra-acoes .btn-secundario, .barra-escrever .btn-secundario { flex: 1; }
 
 /* ---------- texto do painel esquerdo ---------- */
 
@@ -126,18 +120,6 @@ button:disabled { opacity: .45; cursor: default; }
   white-space: pre-wrap;
 }
 .transcricao:empty { display: none; }
-
-#editor {
-  flex: 1;
-  min-height: 0;
-  font-family: inherit;
-  font-size: 18px;
-  line-height: 1.6;
-  padding: 14px;
-  border: 2px solid var(--risca);
-  border-radius: 12px;
-  resize: none;
-}
 
 .erro {
   margin: 0;
@@ -211,6 +193,62 @@ p.doc-extra { margin: 6px 0; }
   font-size: 16px;
 }
 
+/* Carregar numa linha abre-a para escrever: o amarelo mostra que dá. */
+[data-campo] { cursor: text; }
+[data-campo]:hover { background: var(--amarelo); }
+
+/* ---------- escrever na folha ---------- */
+
+.barra-escrever, .f-ajuda { display: none; }
+
+/* A folha vem para o centro, maior, e o resto sai da frente. */
+.a-escrever.app { grid-template-columns: minmax(0, 1150px); justify-content: center; }
+.a-escrever :is(.painel-esquerdo, .barra-acoes, .doc-cabecalho, .doc-data, .doc-rodape) { display: none; }
+.a-escrever .barra-escrever { display: flex; }
+.a-escrever .f-ajuda { display: block; margin: 0 0 14px; font-weight: 600; }
+.a-escrever .folha { padding: 24px 32px; font-size: 22px; animation: aproximar .25s ease-out; }
+@keyframes aproximar { from { transform: scale(.92); opacity: .4; } }
+
+.folha textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  field-sizing: content;         /* a caixa cresce com o texto */
+  resize: none;
+  font: inherit;
+  line-height: 1.35;
+  color: var(--tinta);
+  background: var(--amarelo);
+  border: 2px solid #d9c98a;
+  border-radius: 8px;
+  padding: 9px 12px;
+  cursor: text;
+  /* Um cursor grosso a piscar: tem de se ver bem onde está a escrever. */
+  caret-color: rgb(18 87 168 / .55);
+  caret-shape: block;
+}
+.folha textarea::placeholder { color: #8a7f5c; font-style: italic; }
+.folha textarea:focus {
+  background: #fff;
+  border-color: var(--azul);
+  outline: 4px solid rgb(18 87 168 / .3);
+}
+
+.f-campo { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; margin-bottom: 10px; }
+.f-campo span { font-weight: 700; }
+
+.f-titulos, .f-trabalho { display: grid; grid-template-columns: 1fr 190px 150px 120px; gap: 10px; }
+.f-titulos { margin: 18px 0 6px; font-size: 17px; font-weight: 700; color: var(--cinza); }
+.f-titulos :last-child { text-align: right; }
+.f-trabalho { margin-bottom: 10px; align-items: start; }
+.f-trabalho [name="preco"] { text-align: right; }
+.f-apagar { min-height: 52px; padding: 6px; font-size: 18px; }
+.f-juntar { margin: 2px 0 18px; min-height: 56px; }
+.folha [name="extra"] { margin-bottom: 10px; }
+
+.apagado textarea { background: #eee; border-color: var(--risca); color: var(--cinza); text-decoration: line-through; }
+.apagado textarea::placeholder { color: transparent; }
+
 /* ---------- impressão ---------- */
 
 @media print {
@@ -220,7 +258,7 @@ p.doc-extra { margin: 6px 0; }
 
   html, body { height: auto; overflow: visible; background: #fff; }
   .app { display: block; height: auto; }
-  .painel-esquerdo, button, .barra-acoes { display: none !important; }
+  .painel-esquerdo, button { display: none !important; }
 
   .painel-direito { padding: 0; display: block; }
   .folha {

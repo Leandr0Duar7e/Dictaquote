@@ -7,11 +7,11 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="app">
+<main class="app" id="app">
 
   <section class="painel painel-esquerdo">
 
-    <div id="modo-falar" class="modo">
+    <div class="modo">
       <button id="btn-falar" class="btn-microfone" type="button">
         <span class="icone" aria-hidden="true">&#127908;</span>
         <span id="btn-falar-texto">FALAR</span>
@@ -20,15 +20,6 @@
       <div class="transcricao" id="transcricao"></div>
       <button id="btn-escrever" class="btn-secundario" type="button">Escrever</button>
       <button id="btn-voltar" class="btn-secundario" type="button" hidden>Voltar atrás</button>
-    </div>
-
-    <div id="modo-escrever" class="modo" hidden>
-      <p class="ajuda">Cada trabalho numa linha:<br><b>descrição | quantidade | preço</b></p>
-      <textarea id="editor" spellcheck="false" aria-label="Texto do orçamento" placeholder="Exemplo:&#10;Cliente: Maria Silva&#10;Pintar a sala | 2 dias | 300 €&#10;Total: 300 €"></textarea>
-      <div class="botoes">
-        <button id="btn-guardar" class="btn-principal" type="button">Guardar</button>
-        <button id="btn-cancelar" class="btn-secundario" type="button">Cancelar</button>
-      </div>
     </div>
 
     <p class="erro" id="erro" hidden></p>
@@ -41,6 +32,7 @@
         <p id="negocio-telefone"></p>
       </header>
       <p class="doc-data" id="doc-data"></p>
+      <p class="f-ajuda">Carregue onde quer mudar e escreva.</p>
       <div id="doc-corpo">
         <p class="vazio">Aqui vai aparecer o orçamento.</p>
       </div>
@@ -49,6 +41,10 @@
     <div class="barra-acoes">
       <button id="btn-imprimir" class="btn-imprimir" type="button" disabled>IMPRIMIR</button>
       <button id="btn-novo" class="btn-secundario" type="button">Novo orçamento</button>
+    </div>
+    <div class="barra-escrever">
+      <button id="btn-guardar" class="btn-imprimir" type="button">GUARDAR</button>
+      <button id="btn-sair" class="btn-secundario" type="button">Sair sem guardar</button>
     </div>
   </section>
 

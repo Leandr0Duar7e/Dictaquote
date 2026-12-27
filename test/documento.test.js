@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderizarDocumento, analisar } from "../public/documento.js";
+import { renderizarDocumento, renderizarFormulario, analisar, escreverTexto, revisaoSegura } from "../public/documento.js";
 
 describe("desenhar o documento", () => {
   // Teste 7
@@ -72,8 +72,44 @@ describe("desenhar o documento", () => {
     expect(doc.extra).toEqual([]);
   });
 
+  it("não perde campos repetidos nem colunas a mais", () => {
+    const html = renderizarDocumento("Notas: primeira\nNotas: segunda\n- a | b | 10 € | com IVA");
+    for (const pedaco of ["primeira", "segunda", "10 € com IVA"]) expect(html).toContain(pedaco);
+  });
+
   it("aguenta texto vazio", () => {
     expect(renderizarDocumento("")).toBe("");
     expect(renderizarDocumento(null)).toBe("");
+  });
+});
+
+describe("escrever na folha", () => {
+  const texto = [
+    "Cliente: André Exemplo", "Local: Rua Exemplo", "",
+    "Trabalhos:", "- Pintar a sala | 2 dias | 300 €", "- Material |  | 150 €", "",
+    "Combinado por telefone", "", "Total: 500 €", "Prazo: 1 semana", "Notas: Começa na segunda.",
+  ].join("\n");
+
+  it("o texto vai para os campos e volta igual", () => {
+    expect(escreverTexto(analisar(texto))).toBe(texto);
+    expect(escreverTexto(analisar(""))).toBe("");
+  });
+
+  it("uma coluna nunca parte a linha", () => {
+    const doc = { itens: [{ descricao: "Muro | alto\ne largo", quantidade: "", preco: "9 €" }, {}], extra: [] };
+    expect(analisar(escreverTexto(doc)).itens).toEqual([{ descricao: "Muro / alto e largo", quantidade: "", preco: "9 €" }]);
+  });
+
+  it("escapa HTML dentro das caixas", () => {
+    const html = renderizarFormulario("Cliente: </textarea><img src=x onerror=alert(1)>");
+    expect(html).not.toContain("<img");
+  });
+
+  it("só aceita a revisão se não mexeu em números, no cliente nem perdeu linhas", () => {
+    expect(revisaoSegura(texto, texto.replace("Começa", "Comeca"))).toBe(true);
+    expect(revisaoSegura(texto.replace("André", "andre"), texto)).toBe(true);
+    expect(revisaoSegura(texto, texto.replace("500 €", "450 €"))).toBe(false);
+    expect(revisaoSegura(texto, texto.replace("André", "Andreia"))).toBe(false);
+    expect(revisaoSegura(texto, texto.replace("Combinado por telefone\n", ""))).toBe(false);
   });
 });
