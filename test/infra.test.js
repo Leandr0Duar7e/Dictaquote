@@ -32,7 +32,7 @@ describe("infraestrutura", () => {
     expect(css.status).toBe(200);
     expect(css.headers.get("content-type")).toContain("text/css");
 
-    for (const ficheiro of ["/app.js", "/documento.js", "/config.js"]) {
+    for (const ficheiro of ["/app.js", "/ditado.js", "/documento.js", "/config.js"]) {
       const resposta = await pedir(ficheiro);
       expect(resposta.status, ficheiro).toBe(200);
     }

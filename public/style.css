@@ -79,8 +79,14 @@ button:disabled { opacity: .45; cursor: default; }
 .btn-microfone .icone { font-size: 64px; line-height: 1; }
 .btn-microfone:hover { background: var(--azul-escuro); }
 
-.btn-microfone.a-gravar { background: var(--vermelho); animation: pulsar 1.2s infinite; }
+.btn-microfone[data-estado="a-ouvir"] { background: var(--vermelho); animation: pulsar 1.2s infinite; }
 @keyframes pulsar { 50% { opacity: .72; } }
+
+/* À espera: cinzento, para não parecer que é para carregar outra vez. */
+.btn-microfone:is([data-estado="a-ligar"], [data-estado="a-acabar"], [data-estado="a-preparar"]) {
+  background: var(--cinza);
+  opacity: 1;
+}
 
 .btn-principal { background: var(--azul); color: #fff; }
 .btn-principal:hover { background: var(--azul-escuro); }
