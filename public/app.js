@@ -44,7 +44,7 @@ function iniciar() {
   desenhar();
 
   btnFalar.addEventListener("click", alternarGravacao);
-  btnEscrever.addEventListener("click", abrirEscrita);
+  btnEscrever.addEventListener("click", () => abrirEscrita());
   btnCancelar.addEventListener("click", fecharEscrita);
   btnGuardar.addEventListener("click", guardarEdicao);
   btnImprimir.addEventListener("click", () => window.print());
@@ -149,6 +149,7 @@ function pararGravacao() {
 }
 
 function pintarBotaoFalar() {
+  btnEscrever.disabled = gravando;
   btnFalar.classList.toggle("a-gravar", gravando);
   btnFalarTexto.textContent = gravando ? "PARAR" : "FALAR";
   ajuda.textContent = gravando
@@ -162,8 +163,10 @@ async function enviarCompor(ditado) {
   await pedir("/api/compor", { documento: documentoTexto, ditado });
 }
 
+// Returns true if the quote was saved, false if the request failed.
 async function pedir(caminho, corpo) {
   ocupado = true;
+  btnEscrever.disabled = true;
   esconderErro();
   docCorpo.innerHTML = '<p class="vazio">A preparar o orçamento…</p>';
   try {
@@ -177,23 +180,26 @@ async function pedir(caminho, corpo) {
     documentoTexto = dados.documento || "";
     guardar();
     transcricao.textContent = "";
+    return true;
   } catch (falha) {
     mostrarErro(
       navigator.onLine
         ? "Não consegui escrever o orçamento. Tente outra vez."
         : "Sem internet. Tente daqui a pouco.",
     );
+    return false;
   } finally {
     ocupado = false;
+    btnEscrever.disabled = false;
     desenhar();
   }
 }
 
 /* ---------------- escrever à mão ---------------- */
 
-function abrirEscrita() {
+function abrirEscrita(texto = documentoTexto) {
   aEscrever = true;
-  editor.value = documentoTexto;
+  editor.value = texto;
   modoFalar.hidden = true;
   modoEscrever.hidden = false;
   editor.focus();
@@ -210,7 +216,13 @@ async function guardarEdicao() {
   const texto = editor.value.trim();
   if (!texto) { fecharEscrita(); return; }
   fecharEscrita();
-  await pedir("/api/rever", { documento: texto });
+  // Starting from scratch, he may write plain sentences: treat them like
+  // dictation. Editing an existing quote only fixes the spelling.
+  const guardado = documentoTexto
+    ? await pedir("/api/rever", { documento: texto })
+    : await pedir("/api/compor", { documento: "", ditado: texto });
+  // If it failed, give him back what he typed. The error stays on screen.
+  if (!guardado) abrirEscrita(texto);
 }
 
 /* ---------------- desenhar ---------------- */
@@ -220,7 +232,6 @@ function desenhar() {
     ? renderizarDocumento(documentoTexto)
     : '<p class="vazio">Aqui vai aparecer o orçamento.</p>';
   btnImprimir.disabled = !documentoTexto;
-  btnEscrever.hidden = !documentoTexto;
 }
 
 function novoOrcamento() {
