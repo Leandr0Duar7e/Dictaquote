@@ -29,6 +29,14 @@ const REGRAS_COMUNS = `REGRAS QUE NUNCA PODES QUEBRAR:
 
 4. Responde apenas com o documento, sem comentários, sem explicações e sem saudações.`;
 
+// O reconhecimento de voz do Chrome em pt-PT não aceita listas de palavras (só o
+// modo local aceita, e esse é português do Brasil). Por isso as palavras do
+// ofício que ele ouve mal corrigem-se aqui. Nada de nomes de clientes: o código é público.
+const PALAVRAS_DO_OFICIO = `alvenaria, andaime, argamassa, assentar, azulejo, barrotes, betão, betonilha,
+caixilharia, caleira, canalização, capoto, cimento cola, cofragem, demolição, empreitada, entulho,
+esgoto, estuque, impermeabilizar, isolamento, ladrilho, laje, massa, mosaico, parapeito, pladur,
+rebocar, reboco, ripas, rodapé, roços, soleira, telha, tela asfáltica, tijolo, tijoleira, viga`;
+
 export const PROMPT_COMPOR = `És o assistente de um construtor civil português. Ele dita em voz alta
 o que quer pôr num orçamento e tu escreves esse orçamento por ele, com boa ortografia.
 
@@ -41,6 +49,11 @@ Recebes o DOCUMENTO ATUAL (que pode estar vazio) e O QUE O UTILIZADOR DISSE AGOR
 
 Números ditados por extenso passam a algarismos ("trezentos euros" fica "300 €").
 Isto é transcrição, não é fazer contas.
+
+O que ele disse vem de reconhecimento de voz e pode trazer palavras mal ouvidas. Palavras
+frequentes neste ofício: ${PALAVRAS_DO_OFICIO}.
+Se uma palavra não fizer sentido na frase e soar quase igual a uma destas, escreve a destas.
+Na dúvida, deixa como está. Isto nunca se aplica a nomes de pessoas, de ruas ou de terras, nem a números.
 
 Usa exatamente este formato, uma informação por linha:
 

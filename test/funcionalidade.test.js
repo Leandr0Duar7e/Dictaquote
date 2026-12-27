@@ -95,6 +95,18 @@ describe("funcionalidade", () => {
     expect(dados.documento).toBe(limpo);
   });
 
+  it("dá ao modelo as palavras do ofício, só quando ele dita", async () => {
+    const instrucoes = [];
+    simularGemini((texto, pedido) => {
+      instrucoes.push(pedido.systemInstruction.parts[0].text);
+      return "Cliente: X";
+    });
+    await SELF.fetch("https://exemplo.test/api/compor", post({ documento: "", ditado: "plador no teto" }));
+    await SELF.fetch("https://exemplo.test/api/rever", post({ documento: "Cliente: X" }));
+    expect(instrucoes[0]).toContain("pladur");
+    expect(instrucoes[1]).not.toContain("pladur");
+  });
+
   it("recusa um ditado vazio sem incomodar o modelo", async () => {
     const espia = proibirChamadas();
     const resposta = await SELF.fetch(
