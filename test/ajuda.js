@@ -1,7 +1,7 @@
 // Utilitários partilhados pelos testes que falam com o modelo.
 //
 // O modelo está sempre simulado: os testes têm de ser gratuitos, offline,
-// instantâneos e sempre iguais — e uma chamada verdadeira ao Gemini não é
+// instantâneos e sempre iguais — e uma chamada verdadeira a um modelo não é
 // nenhuma dessas coisas.
 //
 // Como o Worker e os testes correm no mesmo isolate, trocar o `fetch` global
@@ -30,7 +30,7 @@ const publica = await crypto.subtle.exportKey("jwk", parDeChaves.publicKey);
 await _definirChavesParaTestes(env.ACCESS_TEAM_DOMAIN, [{ ...publica, kid: KID }]);
 
 /** Um token como o do Access. `mudar` altera os dados; `chave` assina com outra chave. */
-export async function tokenAccess({ mudar = {}, chave = parDeChaves.privateKey, kid = KID } = {}) {
+export async function tokenAccess({ mudar = {}, chave = parDeChaves.privateKey } = {}) {
   const agora = Math.floor(Date.now() / 1000);
   const dados = {
     iss: env.ACCESS_TEAM_DOMAIN,
@@ -42,7 +42,7 @@ export async function tokenAccess({ mudar = {}, chave = parDeChaves.privateKey, 
     ...mudar,
   };
   const parte = (o) => base64Url(new TextEncoder().encode(JSON.stringify(o)));
-  const assinado = `${parte({ alg: "RS256", kid, typ: "JWT" })}.${parte(dados)}`;
+  const assinado = `${parte({ alg: "RS256", kid: KID, typ: "JWT" })}.${parte(dados)}`;
   const assinatura = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", chave, new TextEncoder().encode(assinado));
   return `${assinado}.${base64Url(new Uint8Array(assinatura))}`;
 }
@@ -53,7 +53,8 @@ function base64Url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export const CAMINHO_GEMINI = "generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+const CHAT = "https://api.mistral.ai/v1/chat/completions";
+const VOZ = "https://api.mistral.ai/v1/audio/transcriptions";
 
 function instalar(responder) {
   const espia = { chamadas: [] };
@@ -67,23 +68,39 @@ function instalar(responder) {
   return espia;
 }
 
-/** Responde como o Gemini responderia. `responder` recebe o texto enviado. */
-export function simularGemini(responder) {
-  return instalar((url, opcoes) => {
-    if (!url.includes(CAMINHO_GEMINI)) {
-      throw new Error(`chamada inesperada para ${url}`);
+const CAMPOS = { cliente: "", local: "", itens: [], total: "", prazo: "", notas: "", outras: [] };
+
+/** Os campos que o modelo devolve, só com os que interessam ao teste. `itens` são trios. */
+export const campos = ({ itens = [], ...resto }) =>
+  ({ ...CAMPOS, ...resto, itens: itens.map(([descricao, quantidade, preco]) => ({ descricao, quantidade, preco })) });
+
+/**
+ * Faz de Mistral. `voxtral`, `flash` e `medium` recebem o pedido e devolvem a resposta
+ * desse modelo, ou um número para falhar com esse estado HTTP. Os que faltarem rebentam.
+ */
+export function simular({ voxtral, flash, medium }) {
+  const responder = (r, corpo) => (typeof r === "number" ? respostaJson({}, r) : respostaJson(corpo(r)));
+  return instalar((url, { body }) => {
+    if (url === VOZ && voxtral) return responder(voxtral(body), (text) => ({ text }));
+    if (url === CHAT) {
+      const { model, messages: [, { content: entrada }] } = JSON.parse(body);
+      // O Flash pensa primeiro, por isso responde em pedaços. O Medium responde só o texto.
+      if (model === "mistral-5-flash" && flash) {
+        return responder(flash(entrada), (r) => ({ choices: [{ message: {
+          content: [{ type: "thinking", thinking: [] }, { type: "text", text: JSON.stringify(r) }],
+        } }] }));
+      }
+      if (model === "mistral-medium-3-5" && medium) {
+        return responder(medium(entrada), (r) => ({ choices: [{ message: { content: JSON.stringify(r) } }] }));
+      }
     }
-    const pedido = JSON.parse(opcoes.body);
-    const documento = responder(textoEnviado(pedido), pedido);
-    return respostaJson({
-      candidates: [{ content: { parts: [{ text: JSON.stringify({ documento }) }] } }],
-    });
+    throw new Error(`chamada inesperada para ${url}`);
   });
 }
 
-/** Faz o Gemini falhar com um estado e um corpo à escolha. */
-export function simularFalhaGemini(estado, corpo) {
-  return instalar(() => respostaJson(corpo, estado));
+/** Todos os modelos respondem o mesmo, com um estado e um corpo à escolha. */
+export function simularResposta(estado, corpo) {
+  return instalar(() => (typeof corpo === "string" ? new Response(corpo, { status: estado }) : respostaJson(corpo, estado)));
 }
 
 /** Qualquer chamada para fora rebenta. Prova que o Worker nem tentou. */
@@ -93,16 +110,12 @@ export function proibirChamadas() {
   });
 }
 
-export function textoEnviado(pedido) {
-  return pedido.contents[0].parts[0].text;
-}
-
 /** Pedido POST como o browser o faria, já com o token do Access. */
 export function post(corpo, cabecalhos) {
   return {
     method: "POST",
     headers: { "cf-access-jwt-assertion": TOKEN, ...(cabecalhos || { "content-type": "application/json" }) },
-    body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
+    body: typeof corpo === "string" || corpo instanceof Uint8Array ? corpo : JSON.stringify(corpo),
   };
 }
 

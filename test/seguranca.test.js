@@ -1,29 +1,27 @@
 import headersFile from "../public/_headers?raw";
 import { SELF, env } from "cloudflare:test";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { simularFalhaGemini, proibirChamadas, post, TOKEN } from "./ajuda.js";
+import { simularResposta, proibirChamadas, post, TOKEN } from "./ajuda.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("segurança", () => {
-  // Teste 10 — o pior desfecho possível: a chave no browser.
+  // O pior desfecho possível: a chave no browser.
   it("nunca serve a chave da API nos ficheiros do browser", async () => {
-    const chave = env.GEMINI_API_KEY;
+    const chave = env.MISTRAL_API_KEY;
     expect(chave).toBeTruthy();
 
     // Pelo env.ASSETS, que é quem serve estes ficheiros em produção. Pelo SELF
     // todos dariam o 404 do Worker e o teste passava sem ver ficheiro nenhum.
-    for (const caminho of ["/", "/app.js", "/config.js", "/documento.js", "/style.css"]) {
+    for (const caminho of ["/", "/app.js", "/ditado.js", "/ao-vivo.js", "/palavras.js", "/pcm.js", "/config.js", "/documento.js", "/style.css"]) {
       const r = await env.ASSETS.fetch(new Request(`https://exemplo.test${caminho}`));
       expect(r.status, caminho).toBe(200);
       const corpo = await r.text();
       expect(corpo.length, caminho).toBeGreaterThan(0);
       expect(corpo, `${caminho} contém a chave`).not.toContain(chave);
-      expect(corpo, `${caminho} contém um prefixo de chave Google`).not.toContain("AIza");
     }
   });
 
-  // Teste 11
   it("barra um pedido enorme antes de chegar ao modelo", async () => {
     const espia = proibirChamadas();
     const resposta = await SELF.fetch(
@@ -31,10 +29,14 @@ describe("segurança", () => {
       post({ documento: "", ditado: "a".repeat(100_000) }),
     );
     expect(resposta.status).toBe(413);
+    const gravacao = await SELF.fetch(
+      "https://exemplo.test/api/ouvir",
+      post(new Uint8Array(3_000_001), { "content-type": "audio/webm" }),
+    );
+    expect(gravacao.status).toBe(413);
     expect(espia.chamadas).toHaveLength(0);   // nem um token gasto
   });
 
-  // Teste 12, primeira parte
   it("só aceita POST com JSON", async () => {
     for (const method of ["GET", "PUT", "DELETE"]) {
       const r = await SELF.fetch("https://exemplo.test/api/compor", {
@@ -72,30 +74,26 @@ describe("segurança", () => {
     expect(jsonPartido.status).toBe(400);
   });
 
-  // Teste 12, segunda parte — devolver o erro de origem tal e qual é a maneira
+  // Devolver o erro de origem tal e qual é a maneira
   // clássica de a chave ir parar à consola do browser.
   it("não deixa passar o erro do fornecedor para o browser", async () => {
-    const chave = env.GEMINI_API_KEY;
-    simularFalhaGemini(401, {
-      error: {
-        code: 401,
-        message: `API key not valid: ${chave}`,
-        status: "UNAUTHENTICATED",
-      },
-    });
+    simularResposta(401, { error: { message: `API key not valid: ${env.MISTRAL_API_KEY}`, status: "UNAUTHENTICATED" } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const resposta = await SELF.fetch(
-      "https://exemplo.test/api/compor",
-      post({ documento: "", ditado: "pintar a sala trezentos euros" }),
-    );
-
-    const corpo = await resposta.text();
-    expect(resposta.ok).toBe(false);
-    expect(corpo).not.toContain(chave);
-    expect(corpo).not.toContain("AIza");
-    expect(corpo).not.toContain("UNAUTHENTICATED");
-    expect(corpo).not.toContain("API key");
-    expect(JSON.parse(corpo).erro).toBe("Não consegui escrever o orçamento. Tente outra vez.");
+    for (const [caminho, pedido] of [
+      ["ouvir", post(new Uint8Array(3), { "content-type": "audio/webm" })],
+      ["compor", post({ documento: "", ditado: "pintar a sala 300 euros" })],
+      ["rever", post({ documento: "Cliente: X" })],
+    ]) {
+      const resposta = await SELF.fetch(`https://exemplo.test/api/${caminho}`, pedido);
+      expect(resposta.status, caminho).toBe(502);
+      expect(Object.keys(await resposta.clone().json())).toEqual(["erro"]);
+      const visto = (await resposta.text()) + JSON.stringify(log.mock.calls);
+      for (const segredo of [env.MISTRAL_API_KEY, "UNAUTHENTICATED", "API key"]) {
+        expect(visto, caminho).not.toContain(segredo);
+      }
+    }
+    log.mockRestore();
   });
 
   it("recusa pedidos vindos de outro site, mesmo com o cookie do Access", async () => {
@@ -110,16 +108,27 @@ describe("segurança", () => {
     expect(espia.chamadas).toHaveLength(0);
   });
 
+  // Um WebSocket aberto por outro site levaria o cookie do Access e gastaria a quota.
+  it("só a própria página abre a transcrição ao vivo", async () => {
+    const espia = proibirChamadas();
+    const abrir = (cabecalhos) => SELF.fetch("https://exemplo.test/api/ao-vivo", { headers: cabecalhos });
+    const certo = { upgrade: "websocket", origin: "https://exemplo.test" };
+    expect((await abrir(certo)).status).toBe(403);   // sem token
+    for (const mudar of [{ origin: "https://outro.leandroduarte.dev" }, { origin: "" }, { upgrade: "" }]) {
+      const r = await abrir({ "cf-access-jwt-assertion": TOKEN, ...certo, ...mudar });
+      expect(r.status, JSON.stringify(mudar)).toBe(400);
+    }
+    expect(espia.chamadas).toHaveLength(0);
+  });
+
   // JSON.parse errors quote the text they failed to read: a client's data.
-  it("keeps the quote out of the logs when Gemini returns broken JSON", async () => {
+  it("keeps the quote out of the logs when a model returns broken JSON", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    simularFalhaGemini(200, {
-      candidates: [{ content: { parts: [{ text: "Carlos Segredo, Rua das Flores" }] } }],
-    });
+    simularResposta(200, "Carlos Segredo, Rua das Flores");
     await SELF.fetch("https://exemplo.test/api/compor", post({ documento: "", ditado: "pintar a sala" }));
     const logged = JSON.stringify(log.mock.calls);
     log.mockRestore();
-    expect(logged).toContain("gemini returned invalid JSON");
+    expect(logged).toContain("mistral-5-flash devolveu JSON inválido");
     expect(logged).not.toContain("Carlos");
   });
 

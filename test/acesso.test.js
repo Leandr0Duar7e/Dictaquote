@@ -1,6 +1,6 @@
 import { SELF, env } from "cloudflare:test";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { proibirChamadas, simularGemini, tokenAccess } from "./ajuda.js";
+import { proibirChamadas, simular, campos, tokenAccess } from "./ajuda.js";
 import { motivoRecusa } from "../src/acesso.js";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,7 +28,7 @@ describe("acesso", () => {
   });
 
   it("aceita o token do Access", async () => {
-    simularGemini(() => "Cliente: André Silva");
+    simular({ flash: () => campos({ cliente: "André Silva" }) });
     const r = await SELF.fetch(pedido(await tokenAccess()));
     expect(r.status).toBe(200);
   });

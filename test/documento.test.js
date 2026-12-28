@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { renderizarDocumento, renderizarFormulario, analisar, escreverTexto, revisaoSegura, temOsNumeros } from "../public/documento.js";
 
 describe("desenhar o documento", () => {
-  // Teste 7
   it("nunca perde uma linha que não reconhece", () => {
     const texto = [
       "Cliente: André Exemplo",
@@ -16,7 +15,7 @@ describe("desenhar o documento", () => {
     expect(html).toContain("Combinado por telefone na terça-feira");
   });
 
-  // Teste 8 — o teste que fixa a regra toda: a app nunca faz contas.
+  // O teste que fixa a regra toda: a app nunca faz contas.
   it("imprime o total ditado mesmo quando não bate certo com as parcelas", () => {
     const texto = [
       "Cliente: André Exemplo",
@@ -31,7 +30,6 @@ describe("desenhar o documento", () => {
     expect(html).not.toContain("450");
   });
 
-  // Teste 9
   it("mantém os acentos portugueses intactos", () => {
     const texto = "Cliente: João Exemplo\nNotas: Demolição da divisão, três operários";
     const html = renderizarDocumento(texto);

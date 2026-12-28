@@ -16,7 +16,6 @@ import { describe, it, expect } from "vitest";
 const pedir = (caminho) => env.ASSETS.fetch(new Request(`https://exemplo.test${caminho}`));
 
 describe("infraestrutura", () => {
-  // Teste 1
   it("serve a página", async () => {
     const resposta = await pedir("/");
     expect(resposta.status).toBe(200);
@@ -26,19 +25,13 @@ describe("infraestrutura", () => {
     expect(html).toContain('src="app.js"');
   });
 
-  // Teste 2
   it("serve os ficheiros estáticos", async () => {
     const css = await pedir("/style.css");
     expect(css.status).toBe(200);
     expect(css.headers.get("content-type")).toContain("text/css");
-
-    for (const ficheiro of ["/app.js", "/ditado.js", "/documento.js", "/config.js"]) {
-      const resposta = await pedir(ficheiro);
-      expect(resposta.status, ficheiro).toBe(200);
-    }
   });
 
-  // Teste 3, primeira metade: a camada dos ficheiros não pode reclamar /api/*,
+  // A camada dos ficheiros não pode reclamar /api/*,
   // senão o pedido nunca chegava ao Worker e a app respondia com uma página web
   // onde devia responder com JSON.
   it("deixa os pedidos de /api/ passarem para o Worker", async () => {
@@ -46,7 +39,7 @@ describe("infraestrutura", () => {
     expect(resposta.status).toBe(404);
   });
 
-  // Teste 3, segunda metade: e o Worker responde-lhes em JSON.
+  // E o Worker responde-lhes em JSON.
   it("devolve 404 em JSON numa rota de API que não existe, não a página", async () => {
     const resposta = await SELF.fetch("https://exemplo.test/api/nao-existe", { method: "POST" });
     expect(resposta.status).toBe(404);

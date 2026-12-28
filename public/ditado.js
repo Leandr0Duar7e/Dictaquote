@@ -1,35 +1,31 @@
-// O microfone: ligar, ouvir, parar. Não sabe nada de orçamentos.
+// O microfone: ligar, gravar, parar. Não sabe nada de orçamentos.
 //
 //   parado → a-ligar → a-ouvir → a-acabar → parado
 //
-// Só diz "a-ouvir" quando o Chrome já está mesmo a gravar (cerca de um segundo
-// depois de carregar). Antes disso, as primeiras palavras perdiam-se.
+// Só diz "a-ouvir" quando já está mesmo a gravar. Antes disso, as primeiras
+// palavras perdiam-se.
 
-const MAX_FALHAS = 3;
-const ESPERA_FIM_MS = 4000;
+import { ouvirAoVivo } from "./ao-vivo.js";
 
-// Quanto tempo um novo toque é ignorado em cada estado: apanha os toques
-// duplos sem o deixar preso se o microfone nunca chegar a ligar.
-const IGNORAR_MS = { "parado": 700, "a-ligar": 3000, "a-ouvir": 700, "a-acabar": Infinity };
+// Voz em opus: 5 minutos são cerca de 1,2 MB, que cabem no localStorage.
+const FORMATO = { mimeType: "audio/webm;codecs=opus", audioBitsPerSecond: 32_000 };
 
-const obterReconhecimento = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+// Se ele se esquecer do microfone ligado, pára sozinho. O que disse fica.
+const MAXIMO_MS = 5 * 60_000;
 
-export const haMicrofone = () => Boolean(obterReconhecimento());
+// Um duplo clique não pode começar e parar logo a seguir.
+const DUPLO_CLIQUE_MS = 700;
 
-const juntar = (a, b) => `${a} ${b}`.replace(/\s+/g, " ").trim();
+export const haMicrofone = () => Boolean(navigator.mediaDevices && window.MediaRecorder?.isTypeSupported(FORMATO.mimeType));
 
 /**
- * aoMudar(), aoOuvir(texto até agora), aoAcabar(texto, problema).
- * `problema` é null, "bloqueado", "sem-microfone" ou "rede".
+ * aoMudar(), aoOuvir(texto até agora), aoAcabar(gravação, problema).
+ * A gravação é um data URL, ou null. `problema` é null, "bloqueado" ou "sem-microfone".
  */
 export function criarDitado({ aoMudar, aoOuvir, aoAcabar }) {
   let estado = "parado";
   let desde = -Infinity;
-  let reconhecimento = null;
-  let texto = "";      // o que ficou das escutas anteriores
-  let atual = "";      // o que a escuta em curso já ouviu
-  let falhas = 0;
-  let problema = null;
+  let gravador = null;
   let relogio;
 
   function mudar(novo) {
@@ -41,86 +37,59 @@ export function criarDitado({ aoMudar, aoOuvir, aoAcabar }) {
   }
 
   function carregar() {
-    if (performance.now() - desde < IGNORAR_MS[estado]) return;
+    if (performance.now() - desde < DUPLO_CLIQUE_MS) return;
     if (estado === "parado") comecar();
-    else parar();
+    else if (estado === "a-ouvir") gravador.stop();
   }
 
-  function comecar() {
-    texto = atual = "";
-    falhas = 0;
-    problema = null;
+  async function comecar() {
     mudar("a-ligar");
-    escutar();
-  }
-
-  function escutar() {
-    const este = new (obterReconhecimento())();
-    reconhecimento = este;
-    este.lang = "pt-PT";
-    este.continuous = true;
-    este.interimResults = true;
-
-    const comecouAOuvir = () => {
-      if (este === reconhecimento && estado === "a-ligar") mudar("a-ouvir");
-    };
-    este.onaudiostart = comecouAOuvir;
-
-    este.onresult = (evento) => {
-      if (este !== reconhecimento) return;
-      comecouAOuvir();
-      falhas = 0;
-      // Conta tudo, mesmo o que o Chrome ainda não confirmou: se está no ecrã,
-      // ele julga que ficou dito.
-      atual = Array.from(evento.results, (r) => r[0].transcript).join(" ");
-      aoOuvir(juntar(texto, atual));
-    };
-
-    este.onerror = ({ error }) => {
-      if (este !== reconhecimento) return;
-      if (error === "not-allowed" || error === "service-not-allowed") problema = "bloqueado";
-      else if (error === "audio-capture") problema = "sem-microfone";
-      else if (error !== "no-speech") falhas++;
-    };
-
-    este.onend = () => {
-      if (este !== reconhecimento) return;
-      if (falhas >= MAX_FALHAS) problema ??= "rede";
-      if (estado === "a-acabar" || problema) return acabar();
-      // O Chrome pára sozinho ao fim de uns segundos de silêncio. Enquanto ele
-      // não carregar para parar, voltamos a escutar — senão era cortado a meio.
-      texto = juntar(texto, atual);
-      atual = "";
-      relogio = setTimeout(escutar, falhas ? 1000 : 0);
-    };
-
+    let som;
     try {
-      este.start();
-    } catch {
-      problema = "sem-microfone";
-      acabar();
+      som = await navigator.mediaDevices.getUserMedia({ audio: true });
+      gravar(som);
+    } catch (erro) {
+      desligar(som);
+      mudar("parado");
+      aoAcabar(null, erro.name === "NotAllowedError" ? "bloqueado" : "sem-microfone");
     }
   }
 
-  function parar() {
-    mudar("a-acabar");
-    // Se o Chrome nunca disser que acabou, acabamos nós com o que já ouvimos.
-    clearTimeout(relogio);
-    relogio = setTimeout(acabar, ESPERA_FIM_MS);
-    reconhecimento.stop();
-  }
-
-  function acabar() {
-    clearTimeout(relogio);
-    const velho = reconhecimento;
-    reconhecimento = null;   // a partir daqui, o que ele ainda disser é ignorado
-    velho.abort();
-    mudar("parado");
-    aoAcabar(juntar(texto, atual), problema);
+  function gravar(som) {
+    const pedacos = [];
+    let calar = () => {};
+    gravador = new MediaRecorder(som, FORMATO);
+    gravador.onstart = () => {
+      mudar("a-ouvir");
+      try { calar = ouvirAoVivo(som, aoOuvir); } catch { /* fica sem as palavras; a gravação segue */ }
+      relogio = setTimeout(() => gravador.stop(), MAXIMO_MS);
+    };
+    gravador.ondataavailable = ({ data }) => pedacos.push(data);
+    // Também chega aqui sozinho se o microfone for desligado a meio.
+    gravador.onstop = async () => {
+      clearTimeout(relogio);
+      calar();
+      desligar(som);
+      mudar("a-acabar");
+      const gravacao = new Blob(pedacos, { type: "audio/webm" });
+      const guardavel = gravacao.size ? await dataUrl(gravacao) : null;
+      mudar("parado");
+      aoAcabar(guardavel, guardavel ? null : "sem-microfone");
+    };
+    gravador.start();
   }
 
   return { carregar, get estado() { return estado; } };
 }
+
+// Apaga a luz do microfone.
+const desligar = (som) => som?.getTracks().forEach((faixa) => faixa.stop());
+
+const dataUrl = (blob) => new Promise((pronto) => {
+  const leitor = new FileReader();
+  leitor.onload = () => pronto(leitor.result);
+  leitor.readAsDataURL(blob);
+});
 
 let audio;
 function apitar(frequencia) {

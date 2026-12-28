@@ -10,13 +10,15 @@ import { criarDitado, haMicrofone } from "./ditado.js";
 const CHAVES = {
   documento: "orcamento-acacio",               // o orçamento que está na folha
   anterior: "orcamento-acacio-anterior",       // como estava antes da última mudança
-  porEnviar: "orcamento-acacio-por-enviar",    // o que ele disse e ainda não foi escrito
+  gravacao: "orcamento-acacio-gravacao",       // o que gravou e ainda não passou a texto
+  porEnviar: "orcamento-acacio-por-enviar",    // o que disse, em texto, e ainda não foi escrito
   rascunho: "orcamento-acacio-rascunho",       // o que está a escrever na folha e não guardou
 };
-const VAZIO = { documento: "", anterior: null, porEnviar: "", rascunho: null };
+const VAZIO = { documento: "", anterior: null, gravacao: null, porEnviar: "", rascunho: null };
 const guardado = { ...VAZIO };
 
 let desfeito = false;
+let aoVivo = "";   // o que se vai ouvindo enquanto ele fala; só para mostrar
 let sessaoAcabou = false;
 let ocupado = false;
 let aEscrever = false;
@@ -52,16 +54,21 @@ const DICA_MUDAR = "Para mudar ou acrescentar, carregue na barra de espaços e f
 const PROBLEMAS = {
   "bloqueado": "O microfone está bloqueado. Carregue no cadeado ao lado do endereço e permita o microfone.",
   "sem-microfone": "Não encontrei o microfone.",
-  "rede": "Sem internet. Tente daqui a pouco.",
 };
 
 const ditado = criarDitado({
-  aoMudar: pintar,
-  aoOuvir: (texto) => { mudarPorEnviar(texto); },
-  aoAcabar: (texto, problema) => {
-    if (problema) mostrarErro(PROBLEMAS[problema]);
-    if (texto) enviarDitado();
-    else if (!problema) mostrarErro("Não consegui ouvir. Carregue outra vez na barra de espaços.");
+  aoMudar: () => {
+    if (ditado.estado === "a-ligar") aoVivo = "";
+    pintar();
+  },
+  aoOuvir: (texto) => {
+    aoVivo = texto;
+    pintar();
+  },
+  aoAcabar: (gravacao, problema) => {
+    if (problema) return mostrarErro(PROBLEMAS[problema]);
+    guardar({ gravacao });
+    enviarDitado();
   },
 });
 
@@ -87,6 +94,7 @@ function iniciar() {
   document.addEventListener("click", umCliqueSo, { capture: true });
   document.addEventListener("keydown", teclaEspaco);
   window.addEventListener("storage", outraJanela);
+  window.addEventListener("beforeunload", fecharAGravar);
   docCorpo.addEventListener("click", carregarNaFolha);
   docCorpo.addEventListener("input", mudouEscrita);
   docCorpo.addEventListener("keydown", teclaEnter);
@@ -123,11 +131,15 @@ function umCliqueSo(e) {
 
 /* ---------------- botão grande ---------------- */
 
+function faltaEnviar() {
+  return Boolean(guardado.gravacao || guardado.porEnviar);
+}
+
 function estadoAtual() {
   if (ocupado) return "a-preparar";
   if (ditado.estado !== "parado") return ditado.estado;
   if (sessaoAcabou) return "sem-sessao";
-  return guardado.porEnviar ? "por-enviar" : "parado";
+  return faltaEnviar() ? "por-enviar" : "parado";
 }
 
 function botaoGrande() {
@@ -142,33 +154,72 @@ function pintar() {
   const estado = estadoAtual();
   const [texto, dica] = BOTAO[estado];
   const parado = !ocupado && ditado.estado === "parado";
-  const { documento, anterior, porEnviar } = guardado;
+  const { documento, anterior } = guardado;
+  const porEnviar = faltaEnviar();
 
   btnFalarTexto.textContent = texto;
+  transcricao.textContent = estado === "por-enviar" ? guardado.porEnviar || aoVivo : "";
   ajuda.textContent = haMicrofone() ? (estado === "parado" && documento ? DICA_MUDAR : dica) : "Abra esta página no Google Chrome para poder falar.";
   btnFalar.dataset.estado = estado;
   btnFalar.disabled = !haMicrofone() || estado === "a-acabar" || estado === "a-preparar";
 
   btnEscrever.disabled = !parado;
-  btnNovo.disabled = !parado || !documento || Boolean(porEnviar);
+  btnNovo.disabled = !parado || !documento || porEnviar;
   btnImprimir.disabled = !parado || !documento;
   btnVoltar.disabled = !parado;
   btnVoltar.hidden = !porEnviar && anterior === null;
   btnVoltar.textContent = porEnviar ? "Apagar o que disse" : desfeito ? "Repor" : "Voltar atrás";
   folha.classList.toggle("a-preparar", ocupado);
+  pintarAoVivo(estado);
+}
+
+// Por cima da folha desfocada: o que ele está a dizer e, depois de parar, o que
+// disse, até o orçamento aparecer.
+function pintarAoVivo(estado) {
+  const aOuvir = estado === "a-ouvir";
+  const texto = guardado.porEnviar || aoVivo;
+  const visivel = aOuvir || estado === "a-acabar" || (estado === "a-preparar" && faltaEnviar());
+  const painel = el("ao-vivo");
+  const caixa = el("ao-vivo-texto");
+  painel.hidden = !visivel;
+  painel.classList.toggle("a-escrever-orcamento", !aOuvir);
+  folha.classList.toggle("desfocada", visivel);
+  el("ao-vivo-titulo").textContent = aOuvir ? "A ouvir…" : "A escrever o orçamento…";
+  // Uma frase por linha lê-se melhor.
+  caixa.textContent = texto.replace(/([.?!]) +/g, "$1\n") || (aOuvir ? "Pode falar." : "");
+  caixa.classList.toggle("a-espera", !texto);
+  caixa.scrollTop = caixa.scrollHeight;   // as últimas palavras ficam sempre à vista
 }
 
 /* ---------------- servidor ---------------- */
 
+// Primeiro a gravação passa a texto, depois o texto passa a orçamento. Se um dos
+// passos falhar, o que ele disse continua guardado e o botão passa a "Tentar outra vez".
 async function enviarDitado() {
-  const novo = await pedir("/api/compor", { documento: guardado.documento, ditado: guardado.porEnviar });
-  if (novo === null) return;   // continua guardado, e o botão passa a "Tentar outra vez"
-  mudarPorEnviar("");
-  mudarDocumento(novo);
+  if (guardado.gravacao) {
+    const ouvido = await pedir("/api/ouvir", bytes(guardado.gravacao));
+    if (!ouvido) return;
+    guardar({ gravacao: null, porEnviar: ouvido.texto });
+    pintar();
+    if (!ouvido.texto) return mostrarErro("Não consegui ouvir. Carregue outra vez na barra de espaços.");
+  }
+  const escrito = await pedir("/api/compor", { documento: guardado.documento, ditado: guardado.porEnviar });
+  if (!escrito) return;
+  guardar({ porEnviar: "" });
+  mudarDocumento(escrito.documento);
+  if (!escrito.documento) mostrarErro("Não percebi nada para o orçamento. Fale outra vez.");
+  else if (escrito.confirmar) mostrarErro("Veja se está tudo certo, sobretudo os números.");
 }
 
-// Devolve o orçamento escrito, ou null se falhou (e o erro fica no ecrã).
+// A gravação guardada volta a ser som.
+const bytes = (dataUrl) => new Blob(
+  [Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(",") + 1)), (c) => c.charCodeAt(0))],
+  { type: "audio/webm" },
+);
+
+// `corpo` é a gravação ou um objeto. Devolve a resposta do servidor, ou null se falhou (e o erro fica no ecrã).
 async function pedir(caminho, corpo) {
+  const som = corpo instanceof Blob;
   ocupado = true;
   esconderErro();
   pintar();
@@ -177,10 +228,10 @@ async function pedir(caminho, corpo) {
       method: "POST",
       // Com o X-Requested-With, o Access responde 401 a uma sessão expirada em
       // vez de mandar para a página de login, que aqui dentro não abria.
-      headers: { "content-type": "application/json", "x-requested-with": "XMLHttpRequest" },
+      headers: { "content-type": som ? corpo.type : "application/json", "x-requested-with": "XMLHttpRequest" },
       redirect: "manual",
-      signal: AbortSignal.timeout(30_000),
-      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(som ? 90_000 : 30_000),
+      body: som ? corpo : JSON.stringify(corpo),
     });
     sessaoAcabou = resposta.type === "opaqueredirect" || [401, 403].includes(resposta.status);
     if (sessaoAcabou) {
@@ -188,10 +239,10 @@ async function pedir(caminho, corpo) {
       return null;
     }
     const dados = await resposta.json();
-    if (resposta.ok && dados.documento) return dados.documento;
-    mostrarErro(dados.erro || "Não consegui escrever o orçamento.");
+    if (resposta.ok) return dados;
+    mostrarErro(dados.erro || "Não consegui. Tente outra vez.");
   } catch {
-    mostrarErro(navigator.onLine ? "Não consegui escrever o orçamento." : "Sem internet.");
+    mostrarErro(navigator.onLine ? "Não consegui. Tente outra vez." : "Sem internet.");
   } finally {
     ocupado = false;
     pintar();
@@ -290,13 +341,15 @@ async function guardarEdicao() {
   if (!texto) return;
 
   // De raiz, ele pode escrever tudo seguido numa caixa: trata-se como um ditado.
-  const revisto = deRaiz
+  const resposta = deRaiz
     ? await pedir("/api/compor", { documento: "", ditado: texto })
     : await pedir("/api/rever", { documento: texto });
-  if (revisto === null) {
+  const revisto = resposta?.documento;
+  if (!revisto) {
     mostrarErro("Está guardado. Só não consegui corrigir os erros de escrita.");
   } else if (deRaiz) {
-    if (temOsNumeros(texto, revisto)) mudarDocumento(revisto);
+    // Se os números não baterem, fica o que ele escreveu.
+    if (!resposta.confirmar && temOsNumeros(texto, revisto)) mudarDocumento(revisto);
   } else if (revisaoSegura(texto, revisto)) {
     guardar({ documento: revisto });   // sem mexer no anterior: "Voltar atrás" desfaz tudo o que ele mudou
     desenhar();
@@ -325,15 +378,10 @@ function mudarDocumento(novo) {
   desenhar();
 }
 
-function mudarPorEnviar(texto) {
-  guardar({ porEnviar: texto });
-  transcricao.textContent = texto;
-}
-
 // Troca com o anterior em vez de o deitar fora: carregar outra vez repõe.
 function voltarAtras() {
   esconderErro();
-  if (guardado.porEnviar) {
+  if (faltaEnviar()) {
     // Isto não tem volta, por isso só à segunda.
     const aviso = "Carregue outra vez para apagar";
     if (btnVoltar.textContent !== aviso) {
@@ -341,7 +389,7 @@ function voltarAtras() {
       return;
     }
     sessaoAcabou = false;
-    mudarPorEnviar("");
+    guardar({ gravacao: null, porEnviar: "" });
   } else {
     guardar({ documento: guardado.anterior, anterior: guardado.documento });
     desfeito = !desfeito;
@@ -382,7 +430,11 @@ function carregar() {
       guardado[nome] = localStorage.getItem(chave) ?? VAZIO[nome];
     }
   } catch { /* modo privado */ }
-  transcricao.textContent = guardado.porEnviar;
+}
+
+// O que está a gravar ainda não está guardado: o Chrome pergunta antes de fechar.
+function fecharAGravar(e) {
+  if (ditado.estado !== "parado") e.preventDefault();
 }
 
 // A página aberta duas vezes: a que está parada acompanha a outra.

@@ -1,19 +1,19 @@
 // Transforma o texto do orçamento em HTML, para ler ou para escrever, e de volta.
 //
 // Funções puras: sem DOM, sem rede, sem estado. É por isso que está num ficheiro
-// à parte do app.js — é a única lógica do frontend que vale a pena testar.
+// à parte do app.js — é a lógica que vale a pena testar, e o Worker também a usa.
 //
 // REGRA DE OURO: aqui nunca se calcula nada. Não soma parcelas, não valida
 // se o total "bate certo". O que estiver escrito é o que aparece impresso.
 
 export function analisar(texto) {
   const doc = {
-    cliente: null,
-    local: null,
+    cliente: "",
+    local: "",
     itens: [],
-    total: null,
-    prazo: null,
-    notas: null,
+    total: "",
+    prazo: "",
+    notas: "",
     extra: [],
   };
 
@@ -133,7 +133,7 @@ export function renderizarDocumento(texto) {
 export function renderizarFormulario(texto) {
   const doc = analisar(texto);
   const campo = (nome, titulo, exemplo) =>
-    `<label class="f-campo f-${nome}"><span>${titulo}</span>${caixa(nome, titulo, doc[nome], exemplo)}</label>`;
+    `<label class="f-campo"><span>${titulo}</span>${caixa(nome, titulo, doc[nome], exemplo)}</label>`;
   const itens = doc.itens.length ? doc.itens : [{}];
 
   return [

@@ -46,7 +46,6 @@ body {
 .painel-esquerdo {
   background: #f6f5f2;
   border-right: 2px solid var(--risca);
-  align-items: stretch;
 }
 
 .modo { display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1; }
@@ -135,6 +134,7 @@ button:disabled { opacity: .45; cursor: default; }
 /* ---------- a folha ---------- */
 
 .painel-direito { min-width: 0; }
+.zona-folha { position: relative; flex: 1; min-height: 0; display: flex; }
 
 .folha {
   flex: 1;
@@ -146,7 +146,6 @@ button:disabled { opacity: .45; cursor: default; }
   border: 1px solid var(--risca);
   border-radius: 4px;
   box-shadow: 0 2px 12px rgba(0,0,0,.10);
-  padding: 44px 52px;
 }
 
 /* Sempre à vista quando há mais para baixo (no Mac, por omissão, esconde-se). */
@@ -162,6 +161,30 @@ button:disabled { opacity: .45; cursor: default; }
 /* Enquanto espera, a folha fica mais clara mas não desaparece: se desaparecesse,
    parecia que se tinha perdido. */
 .folha.a-preparar #doc-corpo { opacity: .35; }
+
+/* Enquanto ele fala, a folha fica desfocada e as palavras dele aparecem por cima. */
+.folha.desfocada { filter: blur(6px); opacity: .7; }
+
+.ao-vivo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 32px 40px;
+  border: 5px solid var(--vermelho);
+  border-radius: 12px;
+  background: rgb(255 255 255 / .72);
+}
+.ao-vivo[hidden] { display: none; }
+.ao-vivo-titulo { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 26px; font-weight: 700; color: var(--vermelho); }
+.ao-vivo-titulo::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: currentColor; animation: pulsar 1.2s infinite; }
+.ao-vivo-texto { flex: 1; min-height: 0; margin: 0; overflow-y: auto; font-size: 32px; line-height: 1.45; white-space: pre-line; }
+.ao-vivo-texto.a-espera { color: var(--cinza); }
+
+/* Já parou de ouvir: cinzento, como o botão. */
+.ao-vivo.a-escrever-orcamento { border-color: var(--cinza); }
+.a-escrever-orcamento .ao-vivo-titulo { color: var(--cinza); }
 
 .vazio { color: var(--cinza); font-style: italic; }
 
@@ -184,8 +207,7 @@ button:disabled { opacity: .45; cursor: default; }
 .doc-tabela th:nth-child(2), .doc-tabela td:nth-child(2) { width: 22%; }
 
 .doc-total { margin: 18px 0; font-size: 26px; text-align: right; }
-.doc-linha { margin: 6px 0; }
-p.doc-extra { margin: 6px 0; }
+.doc-linha, .doc-extra { margin: 6px 0; }
 
 /* margin-top:auto encosta o nome da empresa ao fundo da folha, mesmo quando o
    orçamento é curto — senão ficava a meio da página. */
@@ -274,10 +296,12 @@ p.doc-extra { margin: 6px 0; }
 
   html, body { height: auto; overflow: visible; background: #fff; }
   .app { display: block; height: auto; }
-  .painel-esquerdo, button { display: none !important; }
+  .painel-esquerdo, .ao-vivo, button { display: none !important; }
 
   .painel-direito { padding: 0; display: block; }
+  .zona-folha { display: block; }
   .folha.a-preparar #doc-corpo { opacity: 1; }
+  .folha.desfocada { filter: none; opacity: 1; }
   .folha {
     border: 0; box-shadow: none; border-radius: 0;
     overflow: visible; height: auto; padding: 2cm;
@@ -286,6 +310,5 @@ p.doc-extra { margin: 6px 0; }
        segunda página em branco. */
     min-height: 295mm;
   }
-  .doc-tabela { page-break-inside: auto; }
   .doc-tabela tr { page-break-inside: avoid; }
 }

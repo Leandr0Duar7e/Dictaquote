@@ -26,17 +26,24 @@
   </section>
 
   <section class="painel painel-direito">
-    <div class="folha" id="folha">
-      <header class="doc-cabecalho">
-        <h1 id="negocio-nome"></h1>
-        <p id="negocio-telefone"></p>
-      </header>
-      <p class="doc-data" id="doc-data"></p>
-      <p class="f-ajuda">Carregue onde quer mudar e escreva.</p>
-      <div id="doc-corpo">
-        <p class="vazio">Aqui vai aparecer o orçamento.</p>
+    <div class="zona-folha">
+      <div class="folha" id="folha">
+        <header class="doc-cabecalho">
+          <h1 id="negocio-nome"></h1>
+          <p id="negocio-telefone"></p>
+        </header>
+        <p class="doc-data" id="doc-data"></p>
+        <p class="f-ajuda">Carregue onde quer mudar e escreva.</p>
+        <div id="doc-corpo">
+          <p class="vazio">Aqui vai aparecer o orçamento.</p>
+        </div>
+        <footer class="doc-rodape" id="negocio-empresa"></footer>
       </div>
-      <footer class="doc-rodape" id="negocio-empresa"></footer>
+      <!-- Por cima da folha, enquanto ele fala: o que já se ouviu. -->
+      <div class="ao-vivo" id="ao-vivo" hidden>
+        <p class="ao-vivo-titulo" id="ao-vivo-titulo"></p>
+        <p class="ao-vivo-texto" id="ao-vivo-texto"></p>
+      </div>
     </div>
     <div class="barra-acoes">
       <button id="btn-imprimir" class="btn-imprimir" type="button" disabled>IMPRIMIR</button>
